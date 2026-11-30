@@ -1,0 +1,1987 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MACH1 Platform Flows</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: header and legend, grouped platform switcher, then one panel per view or platform:
+   Level 0 Layers, Level 1 Architecture, Level 2 Services, Topology (Clusters & Deep Modules),
+   Level 3 Platform flows (ingress lane | stage columns | egress lane), and End-to-End Scenario. */
+:root{
+  --bg:#0F151B; --surface:#151D25; --surface-2:#1A2530; --band:#121A21;
+  --line:#28353F; --line-2:#3A4C58;
+  --text:#E7EEF4; --dim:#9AA9B5; --mute:#6B7A86;
+  --accent:#8FA6FF; --accent-soft:rgba(143,166,255,.14);
+  --in:#6FB3D9; --in-soft:rgba(111,179,217,.13);
+  --out:#E0A93C; --out-soft:rgba(224,169,60,.13);
+  --run:#5BBF8A; --run-soft:rgba(91,191,138,.13);
+  --prop:#E8734A; --prop-soft:rgba(232,115,74,.14);
+  --tbc:#8C99A4;
+  --edge:#6A7C89;
+  --display:'Space Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --body:'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  --mono:'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  color-scheme:dark;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#F5F7FA; --surface:#FFFFFF; --surface-2:#EDF1F5; --band:#EEF2F6;
+    --line:#D6DEE5; --line-2:#B7C4CF;
+    --text:#14202B; --dim:#4B5B69; --mute:#75848F;
+    --accent:#3E54C6; --accent-soft:rgba(62,84,198,.10);
+    --in:#1D6C99; --in-soft:rgba(29,108,153,.10);
+    --out:#985F00; --out-soft:rgba(152,95,0,.10);
+    --run:#2B8653; --run-soft:rgba(43,134,83,.11);
+    --prop:#BD4F27; --prop-soft:rgba(189,79,39,.11);
+    --tbc:#7D8A95;
+    --edge:#7C8B97;
+    color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#F5F7FA; --surface:#FFFFFF; --surface-2:#EDF1F5; --band:#EEF2F6;
+  --line:#D6DEE5; --line-2:#B7C4CF;
+  --text:#14202B; --dim:#4B5B69; --mute:#75848F;
+  --accent:#3E54C6; --accent-soft:rgba(62,84,198,.10);
+  --in:#1D6C99; --in-soft:rgba(29,108,153,.10);
+  --out:#985F00; --out-soft:rgba(152,95,0,.10);
+  --run:#2B8653; --run-soft:rgba(43,134,83,.11);
+  --prop:#BD4F27; --prop-soft:rgba(189,79,39,.11);
+  --tbc:#7D8A95;
+  --edge:#7C8B97;
+  color-scheme:light;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0; padding:0; background:var(--bg); color:var(--text); font-family:var(--body); font-size:15.5px; line-height:1.6; -webkit-font-smoothing:antialiased}
+img{max-width:100%}
+[hidden]:not([hidden=until-found i]){display:none!important}
+.wrap{max-width:1360px; margin:0 auto; padding-block:0; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px))}
+h1,h2,h3{font-family:var(--display); margin:0; line-height:1.15; text-wrap:balance}
+.eyebrow{font-family:var(--mono); font-size:11.5px; letter-spacing:.16em; text-transform:uppercase; color:var(--accent)}
+
+header.top{padding-block:32px 22px; border-bottom:1px solid var(--line)}
+.top-bar{display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px}
+.theme-toggle{font:500 11.5px/1 var(--mono); letter-spacing:.1em; text-transform:uppercase; color:var(--dim); background:var(--surface); border:1px solid var(--line); border-radius:7px; padding:7px 11px; cursor:pointer; display:inline-flex; align-items:center; gap:6px}
+.theme-toggle:hover{color:var(--text); border-color:var(--line-2)}
+.theme-toggle:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+header.top h1{font-size:clamp(28px,4vw,40px); font-weight:700; letter-spacing:-.015em; margin-top:4px}
+header.top p{color:var(--dim); max-width:72ch; margin:10px 0 0}
+.legend{display:flex; flex-wrap:wrap; gap:10px 22px; margin-top:20px; font-size:13px; color:var(--dim)}
+.legend span{display:inline-flex; align-items:center; gap:8px}
+.lg-in,.lg-out{width:26px; height:14px; display:inline-block; clip-path:polygon(0 0,75% 0,100% 50%,75% 100%,0 100%)}
+.lg-in{background:var(--in)} .lg-out{background:var(--out)}
+.lg-box{width:22px; height:14px; border-radius:4px; display:inline-block; border:1.5px solid var(--line-2); background:var(--surface)}
+.lg-box.dash{border-style:dashed}
+.lg-dot{width:9px; height:9px; border-radius:50%; display:inline-block}
+.lg-step{width:18px; height:18px; border-radius:50%; background:var(--accent); color:var(--bg); font:600 11px/18px var(--mono); text-align:center; display:inline-block}
+
+nav.switch{position:sticky; top:env(safe-area-inset-top, 0px); z-index:5; background:var(--bg); border-bottom:1px solid var(--line)}
+body::before{content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top, 0px); z-index:10; background:var(--bg)}
+.groupsrow{display:flex; flex-wrap:wrap; gap:12px; padding-block:22px 18px; border-bottom:1px solid var(--line)}
+.group{display:flex; flex-direction:column; gap:10px; min-width:0; flex:1 1 auto; max-width:100%; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:14px 14px 16px}
+.group .gl{font-family:var(--mono); font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--mute)}
+.group .tabs{display:flex; flex-wrap:wrap; gap:6px}
+.picksel{display:none; flex-direction:column; gap:6px; padding-block:18px 14px; border-bottom:1px solid var(--line); font-family:var(--mono); font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--mute)}
+.picksel select{font:500 15px/1.3 var(--body); letter-spacing:0; text-transform:none; color:var(--text); background:var(--surface); border:1px solid var(--line-2); border-radius:8px; padding:10px 12px; width:100%}
+@media (max-width:700px){ .groupsrow{display:none} .picksel{display:flex} }
+.tab{font:500 13px/1 var(--body); color:var(--dim); background:var(--surface); border:1px solid var(--line); border-radius:7px; padding:8px 11px; cursor:pointer; white-space:nowrap}
+.tab:hover{color:var(--text); border-color:var(--line-2)}
+.tab[aria-selected="true"]{color:var(--text); border-color:var(--accent); background:var(--accent-soft)}
+.tab:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+main{padding-block:28px 64px}
+.phead{display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px 32px; align-items:flex-end}
+.phead h2{font-size:clamp(24px,3.2vw,32px); font-weight:600; letter-spacing:-.01em; margin-top:6px}
+.phead .sum{color:var(--dim); max-width:70ch; margin:8px 0 0}
+.counts{display:flex; gap:10px; flex-wrap:wrap}
+.count{border:1px solid var(--line); border-radius:9px; padding:8px 14px; background:var(--surface); min-width:92px}
+.count b{display:block; font:600 22px/1.1 var(--display); font-variant-numeric:tabular-nums}
+.count span{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--mute)}
+.count.in b{color:var(--in)} .count.out b{color:var(--out)} .count.run b{color:var(--run)}
+
+/* Level 3 Deployment Footprint Bar */
+.footprint{margin-top:14px; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:10px 14px; border:1px solid var(--line); border-radius:10px; background:var(--surface); font-size:13px; color:var(--dim)}
+.footprint .fp-label{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--mute)}
+.fp-pill{display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:11.5px; padding:3px 9px; border-radius:6px; border:1px solid var(--line-2); background:var(--surface-2); color:var(--text)}
+.fp-pill.split{border-color:var(--out); color:var(--out); background:var(--out-soft)}
+.fp-pill.deep{border-color:var(--run); color:var(--run); background:var(--run-soft)}
+.fp-pill.mtls{border-color:var(--in); color:var(--in); background:var(--in-soft)}
+.fp-link{margin-left:auto; font:500 12px/1 var(--mono); color:var(--accent); text-decoration:none; letter-spacing:.05em}
+.fp-link:hover{text-decoration:underline}
+
+.diagram{margin-top:22px; border:1px solid var(--line); border-radius:12px; background:var(--surface-2); overflow-x:auto; padding:10px}
+.diagram svg{display:block; width:100%; min-width:1000px; height:auto}
+.scrollhint{display:none; font-size:12.5px; color:var(--mute); margin-top:6px}
+@media (max-width:1040px){ .scrollhint{display:block} }
+
+.rule{margin-top:18px; display:flex; gap:14px; align-items:flex-start; padding:14px 18px; border:1px solid var(--line); border-radius:10px; background:var(--surface)}
+.rule .k{font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--accent); padding-top:3px; flex:0 0 auto}
+.rule p{margin:0; max-width:90ch}
+
+.cols{display:grid; grid-template-columns:1fr 1fr; gap:22px; margin-top:28px}
+@media (max-width:860px){ .cols{grid-template-columns:1fr} }
+.cols > *{min-width:0}
+h3.sh{font-size:17px; font-weight:600; display:flex; align-items:center; gap:10px; margin-bottom:10px}
+h3.sh i{width:22px; height:12px; display:inline-block; clip-path:polygon(0 0,75% 0,100% 50%,75% 100%,0 100%)}
+.tbl{overflow-x:auto}
+table{width:100%; border-collapse:collapse; font-size:14px}
+th{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--mute); font-weight:500; text-align:left; padding:8px 10px; border-bottom:1px solid var(--line-2)}
+td{padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; color:var(--dim)}
+td:first-child{color:var(--text); font-weight:500}
+.key{font-family:var(--mono); font-size:10px; letter-spacing:.1em; text-transform:uppercase; border-radius:4px; padding:2px 6px; margin-left:6px; vertical-align:2px}
+.key.in{color:var(--in); background:var(--in-soft)} .key.out{color:var(--out); background:var(--out-soft)}
+
+.steps{margin-top:28px}
+.steps ol{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:10px 26px}
+.steps li{display:flex; gap:12px; align-items:flex-start}
+.steps li b{flex:0 0 auto; width:24px; height:24px; border-radius:50%; background:var(--accent); color:var(--bg); font:600 12px/24px var(--mono); text-align:center; margin-top:1px}
+.steps li span{color:var(--dim)}
+footer{border-top:1px solid var(--line); padding-block:22px 40px; color:var(--mute); font-size:13px}
+
+/* svg */
+.s-frame{fill:var(--surface-2); stroke:var(--line-2); stroke-width:1}
+.s-col{fill:var(--band)}
+.s-head{font-family:var(--mono); font-size:11.5px; letter-spacing:.14em; fill:var(--mute); text-transform:uppercase}
+.s-lane{font-family:var(--mono); font-size:11.5px; letter-spacing:.14em; text-transform:uppercase}
+.s-node{fill:var(--surface); stroke:var(--line-2); stroke-width:1.25}
+.s-node.ns{stroke-dasharray:5 4}
+.s-name{font-family:var(--display); font-weight:600; font-size:14px; fill:var(--text)}
+.s-role{font-family:var(--body); font-size:12px; fill:var(--dim)}
+.s-in{fill:var(--in-soft); stroke:var(--in); stroke-width:1}
+.s-out{fill:var(--out-soft); stroke:var(--out); stroke-width:1}
+.s-in.k,.s-out.k{stroke-width:2.25}
+.s-pname{font-family:var(--display); font-weight:600; font-size:13px; fill:var(--text)}
+.s-psub{font-family:var(--body); font-size:11.5px; fill:var(--dim)}
+.s-edge{fill:none; stroke:var(--edge); stroke-width:1.4}
+.s-edge.loop{stroke-dasharray:6 5}
+.s-badge{fill:var(--accent)}
+.s-bnum{font-family:var(--mono); font-weight:600; font-size:10.5px; fill:var(--bg)}
+.s-arrow{fill:var(--edge)}
+.s-band{fill:var(--accent-soft); stroke:none}
+.s-bandt{font-family:var(--body); font-size:12.5px; fill:var(--text)}
+.s-st-run{fill:var(--run)} .s-st-des{fill:var(--accent)} .s-st-plan{fill:var(--accent)} .s-st-prop{fill:var(--prop)} .s-st-tbc{fill:var(--tbc)}
+@media (prefers-reduced-motion: no-preference){ .panel{animation:fade .25s ease} @keyframes fade{from{opacity:.4}to{opacity:1}} }
+[hidden]{display:none!important}
+.z-band{fill:var(--surface-2); stroke:var(--line-2)}
+.z-name{font-family:var(--display); font-weight:600; font-size:18px; fill:var(--text)}
+.z-sub{font-family:var(--body); font-size:12.5px; fill:var(--dim)}
+.z-rl{font-family:var(--mono); font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; fill:var(--mute)}
+.z-pill rect{fill:var(--surface); stroke:var(--line-2); stroke-width:1.2}
+.z-pill text{font-family:var(--display); font-weight:500; font-size:14px; fill:var(--text)}
+.z-pill.link{cursor:pointer} .z-pill.link:hover rect, .z-pill.link:focus-visible rect{stroke:var(--accent); stroke-width:2}
+.z-pill:focus{outline:none}
+.z-ent{fill:none; stroke:var(--line-2); stroke-dasharray:6 5}
+.z-arrow{fill:var(--edge)}
+.sc-dot circle.u{fill:var(--surface)}
+.views{display:flex; gap:8px; flex-wrap:wrap; padding-block:12px 10px}
+.view{display:flex; flex-direction:column; gap:5px; text-align:left; font:600 14px/1.1 var(--display); color:var(--dim); background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:9px 14px; cursor:pointer}
+.view small{font:500 10px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--mute)}
+.view:hover{color:var(--text); border-color:var(--line-2)}
+.view[aria-selected="true"]{color:var(--text); border-color:var(--accent); background:var(--accent-soft)}
+.view:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+.vnote{color:var(--dim); max-width:80ch; margin:8px 0 0}
+/* architecture views */
+.a-layer{fill:var(--surface-2); stroke:var(--line-2); stroke-width:1}
+.a-ltitle{font-family:var(--display); font-weight:600; font-size:15px; fill:var(--text)}
+.a-lsub{font-family:var(--mono); font-size:11px; letter-spacing:.08em; fill:var(--mute)}
+.a-rowlab{font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; fill:var(--mute)}
+.a-box{fill:var(--surface); stroke:var(--line-2); stroke-width:1.25}
+.a-item.ns .a-box{stroke-dasharray:5 4}
+.a-item.link{cursor:pointer}
+.a-item.link:hover .a-box, .a-item.link:focus-visible .a-box{stroke:var(--accent); stroke-width:2}
+.a-item:focus{outline:none}
+.a-name{font-family:var(--display); font-weight:600; font-size:14px; fill:var(--text)}
+.a-role{font-family:var(--body); font-size:12px; fill:var(--dim)}
+.a-open{font-family:var(--mono); font-size:10px; letter-spacing:.1em; fill:var(--accent)}
+.a-chip{fill:var(--band); stroke:var(--line); stroke-width:1}
+.a-chip.ns{stroke-dasharray:3 3}
+.a-ctext{font-family:var(--body); font-size:11.5px; fill:var(--text)}
+.a-entc{fill:none; stroke:var(--line-2); stroke-dasharray:6 5}
+.a-ent{fill:var(--surface); stroke:var(--run); stroke-width:1.25}
+.a-ent.tbc{stroke:var(--line-2)}
+.a-conn{fill:none; stroke:var(--edge); stroke-width:1.3; stroke-dasharray:4 4}
+.a-flow{fill:none; stroke:var(--edge); stroke-width:1.6}
+.a-flowt{font-family:var(--body); font-size:12.5px; fill:var(--dim)}
+
+/* Topology view */
+.topo-filters{display:flex; flex-wrap:wrap; gap:8px; margin-top:24px}
+.topo-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-top:16px}
+@media (max-width:1020px){ .topo-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media (max-width:680px){ .topo-grid{grid-template-columns:1fr} }
+.tcard{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px; display:flex; flex-direction:column; gap:10px}
+.tcard-top{display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap}
+.tcard h3{font-size:17px; font-weight:600; color:var(--text)}
+.tcard-wl{display:flex; flex-wrap:wrap; gap:6px}
+.tcard-wl span{font-family:var(--mono); font-size:11px; padding:3px 8px; border-radius:5px; background:var(--surface-2); border:1px solid var(--line); color:var(--text)}
+.tcard-wl span.gpu{border-color:var(--out); color:var(--out)}
+.tcard-wl span.gvisor{border-color:var(--prop); color:var(--prop)}
+.tcard-meta{font-size:13px; color:var(--dim); display:flex; flex-direction:column; gap:5px; margin-top:2px}
+.tcard-meta strong{color:var(--text); font-weight:500}
+.tcard-foot{margin-top:auto; padding-top:10px; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; gap:8px}
+.tcard-go{font:500 12.5px/1 var(--mono); color:var(--accent); background:none; border:none; padding:4px 0; cursor:pointer}
+.tcard-go:hover{text-decoration:underline}
+
+/* scenario */
+.sc-intro{display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:22px; margin-top:16px}
+@media (max-width:860px){ .sc-intro{grid-template-columns:1fr} }
+.sc-ask{border:1px solid var(--line); border-radius:12px; background:var(--surface); padding:16px 20px}
+.sc-ask .who{font-family:var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--mute)}
+.sc-ask blockquote{margin:8px 0 0; font:500 18px/1.45 var(--display); color:var(--text)}
+.sc-facts{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+.sc-lane{fill:var(--surface-2)} .sc-lane.alt{fill:var(--band)}
+.sc-lanet{font-family:var(--body); font-size:12.5px; font-weight:500; fill:var(--dim)}
+.sc-ph{fill:var(--accent-soft)} .sc-pht{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; fill:var(--accent)}
+.sc-sep{stroke:var(--line-2); stroke-width:1; stroke-dasharray:2 4}
+.sc-path{fill:none; stroke:var(--line-2); stroke-width:2}
+.sc-done{fill:none; stroke:var(--accent); stroke-width:2.5}
+.sc-dot{cursor:pointer}
+.sc-dot circle.c{fill:var(--surface); stroke:var(--accent); stroke-width:1.5}
+.sc-dot.seen circle.c{fill:var(--accent-soft)}
+.sc-dot.on circle.c{fill:var(--accent); stroke:var(--accent)}
+.sc-dot circle.h{fill:none; stroke:var(--out); stroke-width:2}
+.sc-dot text{font-family:var(--mono); font-size:10.5px; font-weight:600; fill:var(--text)}
+.sc-dot.on text{fill:var(--bg)}
+.sc-dot:hover circle.c{stroke-width:2.5}
+
+.sc-toolbar{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-top:18px; padding:12px 16px; border:1px solid var(--line); border-radius:12px; background:var(--surface)}
+.sc-mode-grp{display:inline-flex; gap:6px; background:var(--surface-2); padding:4px; border-radius:9px; border:1px solid var(--line)}
+.sc-mode-btn{font:500 13px/1 var(--body); color:var(--dim); background:transparent; border:1px solid transparent; border-radius:6px; padding:7px 12px; cursor:pointer}
+.sc-mode-btn:hover{color:var(--text)}
+.sc-mode-btn[aria-pressed="true"]{color:var(--text); background:var(--accent-soft); border-color:var(--accent)}
+.sc-ctl{display:flex; flex-wrap:wrap; gap:8px; align-items:center}
+
+.sc-detail{margin-top:14px; border:1px solid var(--line); border-radius:12px; background:var(--surface); padding:20px; display:flex; flex-direction:column; gap:16px}
+.sc-head-row{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:14px; padding-bottom:14px; border-bottom:1px solid var(--line)}
+.sc-num-wrap{display:flex; align-items:baseline; gap:14px; flex-wrap:wrap}
+.sc-num{font:700 38px/1 var(--display); color:var(--accent); font-variant-numeric:tabular-nums}
+.sc-num small{font:500 11px/1.2 var(--mono); letter-spacing:.1em; color:var(--mute); text-transform:uppercase; margin-left:8px}
+.sc-tracks{display:grid; grid-template-columns:1fr 1fr; gap:18px}
+.sc-tracks.stakeholder{grid-template-columns:1fr}
+@media (max-width:820px){ .sc-tracks{grid-template-columns:1fr} }
+.sc-track{border:1px solid var(--line); border-radius:10px; background:var(--surface-2); padding:16px 18px; display:flex; flex-direction:column; gap:10px}
+.sc-track.analyst{border-color:var(--accent); background:var(--surface)}
+.sc-track-head{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; padding-bottom:8px; border-bottom:1px solid var(--line)}
+.sc-track-k{font-family:var(--mono); font-size:11px; letter-spacing:.13em; text-transform:uppercase; font-weight:600}
+.sc-track.analyst .sc-track-k{color:var(--accent)}
+.sc-track.platform .sc-track-k{color:var(--in)}
+.sc-pill{display:inline-block; font-family:var(--mono); font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; padding:3px 8px; border-radius:5px; border:1px solid var(--line-2); background:var(--surface-2); color:var(--dim)}
+.sc-pill.screen{border-color:var(--in); color:var(--in); background:var(--in-soft)}
+.sc-pill.auto{border-color:var(--mute); color:var(--dim); background:var(--band)}
+.sc-pill.human{border-color:var(--out); color:var(--out); background:var(--out-soft)}
+.sc-track h3{font-size:18px; color:var(--text)}
+.sc-track p{margin:0; color:var(--text); font-size:15.5px; line-height:1.6}
+.sc-track.platform p{color:var(--dim); font-size:14.5px}
+.sc-track dl{display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 14px; margin:6px 0 0; font-size:13.5px}
+.sc-track dt{font-family:var(--mono); font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--mute); padding-top:2px}
+.sc-track dd{margin:0; color:var(--dim)}
+.sc-drawer-btn{align-self:flex-start; font:500 12.5px/1 var(--mono); letter-spacing:.06em; color:var(--in); background:var(--in-soft); border:1px solid var(--in); border-radius:7px; padding:8px 13px; cursor:pointer}
+.sc-drawer-btn:hover{filter:brightness(1.1)}
+
+.btn{font:500 13.5px/1 var(--body); color:var(--text); background:var(--surface-2); border:1px solid var(--line-2); border-radius:8px; padding:9px 14px; cursor:pointer}
+.btn:hover{border-color:var(--accent)} .btn:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.btn:disabled{opacity:.45; cursor:default}
+.btn.playing{border-color:var(--prop); color:var(--prop); background:var(--prop-soft)}
+.sc-all{margin-top:32px; display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:18px 28px}
+.sc-all section h4{font:600 12px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--accent); margin:0 0 8px}
+.sc-all ol{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px}
+.sc-all button{all:unset; box-sizing:border-box; display:grid; grid-template-columns:28px minmax(0,1fr); gap:8px; width:100%; padding:6px 8px; border-radius:7px; cursor:pointer; color:var(--dim); font-size:14px}
+.sc-all button b{font:600 12px/22px var(--mono); color:var(--text)}
+.sc-all button:hover, .sc-all button[aria-current="true"]{background:var(--accent-soft); color:var(--text)}
+.sc-all button:focus-visible{outline:2px solid var(--accent)}
+
+/* Hero: overview of the effort beside Trenchcoat's Layer Stack illustration */
+.hero{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.05fr); gap:24px 40px; align-items:center}
+@media (max-width:860px){ .hero{grid-template-columns:minmax(0,1fr)} }
+.hero-stats{display:flex; flex-wrap:wrap; gap:10px; margin:18px 0 0; padding:0}
+.hero-stats div{background:var(--surface); border:1px solid var(--line); border-radius:10px; padding:8px 14px; min-width:0}
+.hero-stats dt{font:700 22px/1.1 var(--display); color:var(--text)}
+.hero-stats dd{margin:2px 0 0; font:500 11px/1.2 var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--mute)}
+.hero-pick{margin-top:18px; border-left:3px solid var(--accent); padding:4px 0 4px 14px; min-height:96px}
+header.top .hero-pick p{margin:0}
+.hp-name{font:600 17px/1.3 var(--display); color:var(--text)}
+header.top .hp-desc{color:var(--dim); margin-top:4px; font-size:14.5px}
+.hp-go{display:inline-block; margin-top:6px; font-size:13.5px; color:var(--accent); text-decoration:none}
+.hp-go:hover{text-decoration:underline}
+.hero-art{min-width:0}
+header.top p.hero-views{margin-top:22px}
+
+/* tc-layer-stack: Trenchcoat Layer Stack, ported from the gallery build (markup, styles and timing unchanged) */
+tc-layer-stack{display:block; --tc-font-sans:var(--body)}
+[data-ui="lyr"] { --tc-layer-stack-u: calc(100cqw / 600); --tc-layer-stack-row: calc(52 * var(--tc-layer-stack-u)); --tc-layer-stack-accent: light-dark(#2f6bff, #6b95ff); --tc-layer-stack-accent-deep: light-dark(#2557d9, #2f6bff); --tc-layer-stack-tint: light-dark(#e9f0ff, #1f2c4d); --tc-layer-stack-glow: light-dark(rgba(47, 107, 255, 0.28), rgba(47, 107, 255, 0.3)); --tc-layer-stack-face: light-dark(rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.04)); --tc-layer-stack-edge: light-dark(rgba(10, 10, 10, 0.11), rgba(255, 255, 255, 0.13)); --tc-layer-stack-side: light-dark(#ececef, #26262a); --tc-layer-stack-face-above: light-dark(rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.025)); --tc-layer-stack-side-above: light-dark(rgba(236, 236, 239, 0.55), rgba(38, 38, 42, 0.5)); --tc-layer-stack-panel: light-dark(#f5f5f5, #161618); position: relative; width: 100%; aspect-ratio: 3 / 2; container-type: inline-size; font-family: var(--tc-font-sans); -webkit-font-smoothing: antialiased; }
+[data-ui="lyr"] *, [data-ui="lyr"] ::before, [data-ui="lyr"] ::after { box-sizing: border-box; }
+.ui-lyr-stack { position: absolute; inset: 0px; width: 100%; height: 100%; overflow: visible; }
+.ui-lyr-layer { transition: transform var(--tc-duration-slowest, 560ms) var(--tc-ease-in-out, cubic-bezier(0.65, 0, 0.35, 1)); }
+.ui-lyr-glow { fill: var(--tc-layer-stack-glow); opacity: 0; transition: opacity var(--tc-duration-slower, 420ms) var(--tc-ease-standard, ease); }
+.ui-lyr-layer[data-active] .ui-lyr-glow { opacity: 1; }
+.ui-lyr-side-on { fill: var(--tc-layer-stack-accent-deep); opacity: 0; transition: opacity var(--tc-duration-slow, 320ms) var(--tc-ease-standard, ease); }
+.ui-lyr-side { fill: var(--tc-layer-stack-side); stroke: var(--tc-layer-stack-edge); stroke-width: 1; vector-effect: non-scaling-stroke; transition: fill var(--tc-duration-slow, 320ms) var(--tc-ease-standard, ease), stroke var(--tc-duration-slow, 320ms) var(--tc-ease-standard, ease); }
+.ui-lyr-face { fill: var(--tc-layer-stack-face); stroke: var(--tc-layer-stack-edge); stroke-width: 1; vector-effect: non-scaling-stroke; transition: fill var(--tc-duration-slow, 320ms) var(--tc-ease-standard, ease), stroke var(--tc-duration-slow, 320ms) var(--tc-ease-standard, ease); }
+.ui-lyr-face-on { fill: var(--tc-layer-stack-tint); stroke: var(--tc-layer-stack-accent); opacity: 0; stroke-width: 1.6; vector-effect: non-scaling-stroke; transition: opacity var(--tc-duration-slow, 320ms) var(--tc-ease-standard, ease); }
+.ui-lyr-icon { fill: none; stroke: var(--tc-layer-stack-accent); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity var(--tc-duration-slow, 320ms) var(--tc-ease-standard, ease); }
+.ui-lyr-layer[data-above] .ui-lyr-face { fill: var(--tc-layer-stack-face-above); }
+.ui-lyr-layer[data-above] .ui-lyr-side { fill: var(--tc-layer-stack-side-above); }
+.ui-lyr-layer[data-active] .ui-lyr-side-on { opacity: 1; }
+.ui-lyr-layer[data-active] .ui-lyr-face-on { opacity: 1; }
+.ui-lyr-layer[data-active] .ui-lyr-icon { opacity: 1; transition-delay: var(--tc-duration-quick, 120ms); }
+.ui-lyr-menu { position: absolute; left: calc(326 * var(--tc-layer-stack-u)); top: 50%; width: calc(248 * var(--tc-layer-stack-u)); padding: calc(8 * var(--tc-layer-stack-u)); transform: translateY(-50%); border-radius: calc(18 * var(--tc-layer-stack-u)); background: var(--tc-layer-stack-panel); }
+.ui-lyr-pill { position: absolute; left: calc(8 * var(--tc-layer-stack-u)); right: calc(8 * var(--tc-layer-stack-u)); top: calc(8 * var(--tc-layer-stack-u)); height: var(--tc-layer-stack-row); border-radius: calc(12 * var(--tc-layer-stack-u)); background: var(--tc-surface-overlay, light-dark(#ffffff, #232326)); box-shadow: var(--tc-shadow-raised, 0 0 0 1px light-dark(#ececec, #2a2a2e), 0 1px 2px light-dark(rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.4))); transition: transform var(--tc-duration-slower, 420ms) var(--tc-ease-in-out, cubic-bezier(0.65, 0, 0.35, 1)); }
+.ui-lyr-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--tc-layer-stack-u)); width: 100%; height: var(--tc-layer-stack-row); margin: 0px; padding: 0 calc(14 * var(--tc-layer-stack-u)); border: 0px; border-radius: calc(12 * var(--tc-layer-stack-u)); background: transparent; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ui-lyr-row:focus-visible { outline: 2px solid var(--tc-layer-stack-accent); outline-offset: -2px; }
+.ui-lyr-title { min-width: 0px; overflow: hidden; font-size: calc(14 * var(--tc-layer-stack-u)); font-weight: var(--tc-font-weight-medium, 500); line-height: 1.3; letter-spacing: var(--tc-tracking-snug); white-space: nowrap; text-overflow: ellipsis; color: var(--tc-text-primary, light-dark(#171717, #ededed)); transition: color var(--tc-duration-slow, 320ms) var(--tc-ease-standard, ease); }
+.ui-lyr-hint { flex: 0 0 auto; font-size: calc(12 * var(--tc-layer-stack-u)); line-height: 1.3; color: var(--tc-text-muted, light-dark(#646464, #9a9aa1)); }
+.ui-lyr-row[aria-selected="true"] .ui-lyr-title { color: var(--tc-accent-text, light-dark(#2456d6, #8ab4ff)); }
+@media (prefers-reduced-motion: reduce) {
+  .ui-lyr-layer, .ui-lyr-glow, .ui-lyr-pill, .ui-lyr-side, .ui-lyr-side-on, .ui-lyr-face, .ui-lyr-face-on, .ui-lyr-icon, .ui-lyr-title { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-bar">
+    <p class="eyebrow" style="margin:0">MACH1 architecture</p>
+    <button type="button" class="theme-toggle" id="themeToggle" aria-label="Toggle light or dark theme">Light mode</button>
+  </div>
+  <div class="wrap hero">
+    <div class="hero-text">
+      <h1>Architecture, top to bottom</h1>
+      <p>MACH1 moves the converged portfolio onto one architecture: capability platforms built as headless products, a single governed SI layer above them, and one knowledge layer beneath. Every SI call passes the same front door and the same assurance, whichever application starts it.</p>
+      <dl class="hero-stats">
+        <div><dt>5</dt><dd>layers</dd></div>
+        <div><dt>9</dt><dd>backend clusters · 1 AWS acct + K8s each</dd></div>
+        <div><dt>22</dt><dd>deployable workloads</dd></div>
+        <div><dt>6</dt><dd>Day-1 split clusters</dd></div>
+      </dl>
+      <div class="hero-pick" aria-live="polite">
+        <p class="hp-name" id="hpName"></p>
+        <p class="hp-desc" id="hpDesc"></p>
+        <a class="hp-go" href="#layers" id="hpGo">See it in Level 0 →</a>
+      </div>
+    </div>
+    <div class="hero-art"><tc-layer-stack id="heroStack"></tc-layer-stack></div>
+  </div>
+  <div class="wrap">
+    <p class="hero-views">Six views of the same architecture below. Start with the layers, add each platform’s role and status, open one level down to every service, inspect the 9-cluster AWS + Istio mTLS deployment topology, follow a single platform’s data flow, or watch one analyst request travel the whole stack. Select any platform in the first two views to open its flow.</p>
+    <div class="legend" aria-label="Legend">
+      <span><i class="lg-in"></i>Ingress point (heavy outline = key)</span>
+      <span><i class="lg-out"></i>Egress point (heavy outline = key)</span>
+      <span><i class="lg-box dash"></i>Dashed outline: not yet running</span>
+      <span><i class="lg-dot" style="background:var(--run)"></i>Running</span>
+      <span><i class="lg-dot" style="background:var(--accent)"></i>Designed or planned</span>
+      <span><i class="lg-dot" style="background:var(--prop)"></i>Proposed</span>
+      <span><i class="lg-dot" style="background:var(--tbc)"></i>Status to confirm</span>
+      <span><i class="lg-step">1</i>Step in the flow</span>
+    </div>
+  </div>
+</header>
+
+<nav class="switch" aria-label="Views">
+  <div class="wrap">
+    <div class="views" role="tablist" id="views">
+      <button type="button" class="view" role="tab" data-v="layers"><small>Level 0</small>Layers</button>
+      <button type="button" class="view" role="tab" data-v="overview"><small>Level 1</small>Architecture</button>
+      <button type="button" class="view" role="tab" data-v="services"><small>Level 2</small>Services</button>
+      <button type="button" class="view" role="tab" data-v="topology"><small>Topology</small>Clusters &amp; Deep Modules</button>
+      <button type="button" class="view" role="tab" data-v="flows"><small>Level 3</small>Platform flows</button>
+      <button type="button" class="view" role="tab" data-v="scenario"><small>End to end</small>Scenario</button>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <div class="wrap"><div class="groups" id="groups" role="tablist" aria-label="Platforms"></div></div>
+  <div class="wrap" id="panel"></div>
+</main>
+
+<footer>
+  <div class="wrap">Drawn from the service PRDs and ADR-004, the Content Processing, Geospatial, Records and Collaboration overviews, the MACH1 board, and Platforma’s multi-account AWS + Transit Gateway + Istio mTLS topology. Every assurance and mission service is at design status; none is in production.</div>
+</footer>
+
+<script>
+(function(){
+'use strict';
+
+const ST = {run:'Running', des:'Designed', plan:'Planned', prop:'Proposed', tbc:'Status to confirm'};
+
+/* ---------------- 9 Backend Capability Clusters · 22 Deployable Workloads ---------------- */
+const CLUSTERS = [
+  {id:'c1', num:1, name:'Gateway & Identity (Edge Hub)', split:true, special:false, flow:'gateway',
+   workloads:[
+     {name:'Tyk Gateway', kind:'cpu'},
+     {name:'Mission AuthZ (Cerbos / OpenFGA)', kind:'cpu'},
+     {name:'BROKER (Credential Minter)', kind:'cpu'}
+   ],
+   pools:'CPU-optimized multi-AZ · local Redis',
+   istio:'SuperApps -> Tyk -> Mission AuthZ -> BROKER (strict SPIFFE IDs; BROKER holds isolated Vault IAM).',
+   why:'Security blast-radius isolation: BROKER mints short-lived target credentials and must never share memory or IAM roles with ingress Tyk or policy evaluation.'},
+  {id:'c2', num:2, name:'AI Runtime & Assurance (THEMIS)', split:true, special:true, flow:'lumbra',
+   workloads:[
+     {name:'Orchestrator (Lumbra / SAGA / STOA)', kind:'cpu'},
+     {name:'gVisor Sandbox Workers', kind:'gvisor'},
+     {name:'Safety & Policy Gate (<100ms)', kind:'cpu'},
+     {name:'Inference Guardrails', kind:'cpu'},
+     {name:'Ingestion Screening (CPU SCUDO)', kind:'cpu'},
+     {name:'Ingestion Screening (GPU EIDOLON)', kind:'gpu'},
+     {name:'Provenance & Memory (MOIRAI/CODEX/LOGOS)', kind:'cpu'},
+     {name:'Calibration & Oversight', kind:'gpu'}
+   ],
+   pools:'Standard Compute · gVisor Sandbox Pool · GPU / ML Pool',
+   istio:'Zero-TGW-hop in-cluster mTLS on <100ms hot path; gVisor egress locked strictly to MCP Gateway.',
+   why:'Combining Agent Orchestration + THEMIS Assurance eliminates Transit Gateway hops on the live <100ms hot path, while isolating untrusted code on gVisor and media forensics on GPU nodes.'},
+  {id:'c3', num:3, name:'Mission Intelligence (Year 2–3)', split:true, special:true, flow:'opresearch',
+   workloads:[
+     {name:'Institutional Intelligence / Operational Research', kind:'cpu'},
+     {name:'Indications & Warning (Shadow-Gated ML)', kind:'gpu'}
+   ],
+   pools:'Standard Compute · GPU / ML Pool',
+   istio:'Allow Cluster 1 & Cluster 2 SPIFFE callers only; publish warning signals over signed Kafka.',
+   why:'Separates CPU-bound historical requirement matching from GPU time-series anomaly models running under shadow-mode gates.'},
+  {id:'c4', num:4, name:'Tasking & Dissemination', split:false, special:false, flow:'tasking',
+   workloads:[
+     {name:'Tasking & Dissemination (DIKE · IRIS · PROTEUS)', kind:'cpu'}
+   ],
+   pools:'Standard Compute (dedicated compliance boundary)',
+   istio:'Requires RFC 9470 Step-Up MFA claims via Edge Hub; partner egress restricted to Egress Inspection VPC.',
+   why:'Dedicated cluster and AWS account gives formal collection tasking, coalition caveats (PROTEUS), and release watermarking room to grow without ML blast radius.'},
+  {id:'c5', num:5, name:'Content Processing', split:true, special:false, flow:'lps',
+   workloads:[
+     {name:'Worklist & API Service', kind:'cpu'},
+     {name:'Batch Media / OCR / Translation Workers', kind:'cpu'}
+   ],
+   pools:'Standard Compute · High-Memory Batch Workers',
+   istio:'Allow Edge Hub & Cluster 2 -> Worklist API; Batch Workers talk only to S3, internal queue, and Kafka.',
+   why:'Asymmetric scaling & OOM fault isolation: massive OCR/media translation batches can spike memory without crashing interactive linguist worklists.'},
+  {id:'c6', num:6, name:'Geospatial', split:true, special:false, flow:'gsp',
+   workloads:[
+     {name:'PostGIS Ingest & Conflation Engine', kind:'cpu'},
+     {name:'Martin Tile & Query Server', kind:'cpu'}
+   ],
+   pools:'Standard Compute (PostGIS + NATS JetStream)',
+   istio:'Isolate PostGIS write credentials strictly to Ingest Engine; expose stateless Martin tiles via Edge Hub.',
+   why:'Polyglot runtime & read/write isolation: stateless sub-50ms vector tile serving scales independently of write-heavy PostGIS conflation.'},
+  {id:'c7', num:7, name:'Records', split:false, special:false, flow:'records',
+   workloads:[
+     {name:'Records Deep Module', kind:'cpu'}
+   ],
+   pools:'Standard Compute (dedicated RDS + S3)',
+   istio:'Allow Edge Hub, Cluster 2, and Collaboration Declarations; zero direct DB access from outside Cluster 7.',
+   why:'Standard CRUD, ethical walls, and file-plan workflow owned by one pod—keeping it consolidated avoids premature network contracts while boundaries evolve.'},
+  {id:'c8', num:8, name:'Collaboration', split:true, special:false, flow:'collab',
+   workloads:[
+     {name:'Collaboration Facade (MACH1 API + OpenFGA + ≤10m grantToken)', kind:'cpu'},
+     {name:'Self-Hosted Hypothesis (h) (Web + Workers)', kind:'cpu'}
+   ],
+   pools:'Standard Compute (dedicated RDS, RabbitMQ, cluster-local search)',
+   istio:'ZERO DIRECT INGRESS to Hypothesis (h): Istio AuthorizationPolicy permits ONLY Collaboration Facade SPIFFE ID -> h.',
+   why:'Keeps upstream Hypothesis (h) un-forked for clean security patching, disables public groups, decouples its search index from Enterprise Elastic, and enforces target access ∩ share in the Facade.'},
+  {id:'c9', num:9, name:'Knowledge & Context', split:false, special:false, flow:'knowledge',
+   workloads:[
+     {name:'Knowledge Facade (TESSERA · Elastic Peering · Reference Data)', kind:'cpu'}
+   ],
+   pools:'Standard Compute (Neo4j + Enterprise Elastic private peering)',
+   istio:'Only Knowledge Facade holds Enterprise Elastic peering credentials; Cerbos filter plans applied pre-aggregation.',
+   why:'Single deep module exposes unified retrieval while hiding Elastic-vs-Neo4j routing, compartment filtering, and reference-data normalization inside.'}
+];
+
+/* Map each Level 3 flow ID to its deployment footprint */
+const FOOTPRINT = {
+  gateway:   {cluster:'Cluster 1 · Gateway & Identity (Edge Hub)', mode:'Day-1 Split (3 workloads)', isSplit:true, note:'Tyk Gateway · Mission AuthZ (Cerbos/OpenFGA) · isolated BROKER · Istio mTLS (SPIFFE)'},
+  lumbra:    {cluster:'Cluster 2 · AI Runtime & Assurance (THEMIS)', mode:'Day-1 Split (8 workloads in 1 cluster)', isSplit:true, note:'Co-located with THEMIS Assurance (zero TGW hop); Orchestrator on Standard pool, Agent Substrate on gVisor pool'},
+  aias:      {cluster:'Cluster 2 · AI Runtime & Assurance (THEMIS)', mode:'In-Cluster Deep Modules (Cluster 2)', isSplit:false, note:'Runs inside Cluster 2 alongside Agent Orchestration over local Istio mTLS (<100ms hot path)'},
+  provenance:{cluster:'Cluster 2 · AI Runtime & Assurance (THEMIS)', mode:'Consolidated Unit in Cluster 2', isSplit:false, note:'Provenance & Memory (MOIRAI/CODEX/LOGOS) on Standard pool + Neo4j & Kafka MSK'},
+  trust:     {cluster:'Cluster 2 · AI Runtime & Assurance (THEMIS)', mode:'Workload in Cluster 2', isSplit:false, note:'Calibration & Oversight on Standard/GPU pool; async Kafka consumer off the live hot path'},
+  integrity: {cluster:'Cluster 2 · AI Runtime & Assurance (THEMIS)', mode:'Day-1 Split in Cluster 2 (CPU + GPU)', isSplit:true, note:'Inference Guardrails + CPU SCUDO on Standard pool; EIDOLON media forensics on GPU pool'},
+  governance:{cluster:'Cluster 2 · AI Runtime & Assurance (THEMIS)', mode:'Consolidated Safety Gate in Cluster 2', isSplit:false, note:'AEGIS + NOMOS + SENTINEL-CAP kept in-process (<100ms P99); enforced at Cluster 1 Edge Hub'},
+  opresearch:{cluster:'Cluster 3 · Mission Intelligence (Year 2–3)', mode:'Day-1 Split (2 workloads)', isSplit:true, note:'Institutional Intelligence / Operational Research on Standard pool; STOA plans via Cluster 2'},
+  warning:   {cluster:'Cluster 3 · Mission Intelligence (Year 2–3)', mode:'Day-1 Split (GPU ML workload)', isSplit:true, note:'Indications & Warning runs shadow-gated ML models on Cluster 3 GPU / ML pool'},
+  tasking:   {cluster:'Cluster 4 · Tasking & Dissemination', mode:'Consolidated Deep Module (1 cluster)', isSplit:false, note:'Dedicated AWS account & compliance boundary for DIKE, IRIS, PROTEUS; room to grow'},
+  lps:       {cluster:'Cluster 5 · Content Processing', mode:'Day-1 Split (2 workloads)', isSplit:true, note:'Interactive Worklist & API Service isolated from High-Memory Batch OCR/MT Workers'},
+  gsp:       {cluster:'Cluster 6 · Geospatial', mode:'Day-1 Split (2 workloads)', isSplit:true, note:'PostGIS Ingest & Conflation Engine isolated from stateless Martin Tile & Query Server'},
+  records:   {cluster:'Cluster 7 · Records', mode:'Consolidated Deep Module (1 workload)', isSplit:false, note:'Dedicated RDS + S3 in Cluster 7 AWS account; Istio mTLS callers only'},
+  collab:    {cluster:'Cluster 8 · Collaboration', mode:'Day-1 Split (2 workloads)', isSplit:true, note:'Collaboration Facade + Istio-locked Self-Hosted Hypothesis (h); ≤10m grantToken; no public groups'},
+  knowledge: {cluster:'Cluster 9 · Knowledge & Context', mode:'Consolidated Deep Module (1 workload)', isSplit:false, note:'Knowledge Facade + TESSERA + Enterprise Elastic private peering + Reference Data'},
+  entsim:    {cluster:'Cluster 9 · Knowledge & Context', mode:'Module inside Knowledge Facade', isSplit:false, note:'Planned inside Cluster 9 on TESSERA + Elastic vectors; filtered by Cluster 1 Mission AuthZ'},
+  factory:   {cluster:'Cross-Cutting Loop (Clusters 1, 2, 3, 9)', mode:'Spans 4 Capability Clusters', isSplit:false, note:'Istio mTLS + signed Kafka events across Edge Hub, AI Runtime, Mission Intel & Knowledge'},
+  patterns:  {cluster:'Cross-Cutting Patterns (Clusters 1–9)', mode:'Served via Edge Hub + Knowledge Factory', isSplit:false, note:'All three analyst workflows traverse the same Istio mTLS + Mission AuthZ boundary'}
+};
+
+const P = [
+/* ---------------- Gateway and Identity ---------------- */
+{id:'gateway', group:'Gateway and Identity', tab:'Gateway and Identity', name:'Gateway and Identity',
+ sum:'Every request and every agent tool call passes one gateway and one decision layer before it reaches a platform.',
+ cols:['Admit','Decide','Equip'],
+ nodes:[
+  {id:'gw', name:'API and MCP gateway', role:'Tyk: authenticates, routes, checks the delegation chain', r:0,c:0,s:'run'},
+  {id:'reg', name:'MCP registry', role:'which tools exist and who owns them', r:1,c:0,s:'run'},
+  {id:'term', name:'TERMINUS', role:'is this tool call authorized, approved and clean?', r:0,c:1,s:'des'},
+  {id:'cerbos', name:'Cerbos', role:'conditions and the final allow or deny', r:1,c:1,s:'tbc'},
+  {id:'fga', name:'OpenFGA', role:'relationships, sharing and scopes', r:2,c:1,s:'plan'},
+  {id:'broker', name:'Credential Broker', role:'BROKER: one scoped, short-lived handle per target', r:1,c:2,s:'plan'}],
+ ins:[
+  {id:'i1', name:'SuperApps and Donovan', sub:'user requests', r:0, key:1, chk:'User token from enterprise ICAM'},
+  {id:'i2', name:'Agent Orchestration agents', sub:'MCP tool calls', r:1, key:1, chk:'On-behalf-of token naming the agent and the person'},
+  {id:'i3', name:'Enterprise ICAM STS', sub:'identity and on-behalf-of tokens', r:2, chk:'Trusted issuer, audience and expiry'}],
+ outs:[
+  {id:'o2', name:'Provenance chain', sub:'MOIRAI: every decision and grant', r:0, chk:'Signed by the deciding service'},
+  {id:'o1', name:'Platform APIs and MCP servers', sub:'Content Processing, Geospatial, Records, mission platforms', r:1, key:1, chk:'Scoped handle; responses screened by SCUDO'}],
+ edges:[['i1','gw',1],['i2','gw',1],['i3','gw',1],['gw','reg',2],['gw','term',2],['reg','term',2],['term','cerbos',3],['cerbos','fga',3],['cerbos','broker',4],['broker','o1',5],['term','o2',6]],
+ steps:['Requests from SuperApps and tool calls from Agent Orchestration agents reach the gateway carrying a user token or an ICAM on-behalf-of token.',
+  'The gateway resolves the tool in the MCP registry, and TERMINUS checks the call against the session envelope and screening.',
+  'Cerbos makes the decision, asking OpenFGA whether the relationship holds: this agent, for this person, on this resource.',
+  'On allow, the Credential Broker issues a scoped, short-lived handle for that one target.',
+  'The call leaves through the gateway to the platform API or MCP server.',
+  'Every decision and grant is signed to the provenance chain.'],
+ rule:'An agent’s authority is the intersection of what the person may do and what the task was granted, never the union of everything the agent has accumulated.'},
+
+/* ---------------- SI orchestration ---------------- */
+{id:'lumbra', group:'SI orchestration and assurance', tab:'Agent Orchestration', name:'Agent Orchestration',
+ sum:'Plans, runs and evaluates agents, built on Lumbra. Agent Substrate and gVisor are planned beneath it for agent state and code isolation.',
+ cols:['Plan','Run','Observe'],
+ nodes:[
+  {id:'neb', name:'Nebula', role:'orchestrates agents and records their actions', r:0,c:0,s:'run'},
+  {id:'sub', name:'Agent Substrate', role:'restores agent state onto pre-warmed workers', r:0,c:1,s:'plan'},
+  {id:'gv', name:'gVisor sandbox', role:'isolates code the agent writes, on Platforma', r:1,c:1,s:'plan'},
+  {id:'astro', name:'Astrolabe', role:'evaluates agents before and during production', r:1,c:2,s:'run'}],
+ ins:[
+  {id:'i1', name:'Task requests', sub:'from Donovan and SuperApps, through the gateway', r:0, key:1, chk:'Gateway and Identity decision'},
+  {id:'i2', name:'THEMIS controls', sub:'envelope, prompt, skills, model route (Agent Controls)', r:1, chk:'Versioned and approved in Agent Controls'},
+  {id:'i3', name:'Prior context', sub:'SAGA, from MNEMOSYNE and TESSERA', r:2, chk:'Scope of the session; derived items inherit access'}],
+ outs:[
+  {id:'o1', name:'Tool calls', sub:'through the MCP gateway only', r:0, key:1, chk:'TERMINUS, Cerbos, Credential Broker'},
+  {id:'o2', name:'Evaluations and telemetry', sub:'to Trust Calibration and Agent Conduct Monitoring', r:1, chk:'Tagged with agent and session identity'},
+  {id:'o3', name:'Signed action events', sub:'to the provenance chain', r:2, key:1, chk:'Registered writer, per-service key'}],
+ edges:[['i1','neb',1],['i2','neb',2],['i3','neb',2],['neb','sub',3],['sub','gv',4],['sub','o1',4],['sub','astro',5],['astro','o2',5],['neb','o3',5]],
+ steps:['A task arrives from Donovan or a SuperApp through the gateway.',
+  'Before planning, Agent Orchestration draws THEMIS controls: the capability envelope, the governed prompt and skills, the model route, and starting context.',
+  'Nebula plans the work and dispatches the agent to Agent Substrate, which restores its state onto a pre-warmed worker.',
+  'Code the agent writes runs inside gVisor. Every tool call leaves through the MCP gateway.',
+  'Astrolabe evaluates the run, and Nebula signs each action to the provenance chain.'],
+ rule:'Agent Orchestration runs agents and THEMIS governs them. Controls are called at the point of action, not only logged afterward. A parked agent’s saved state is memory at rest and falls under Memory Custody.'},
+
+{id:'aias', group:'SI orchestration and assurance', tab:'Agent Controls', name:'Agent Controls',
+ sum:'Bounds what an agent session may do, equips it with governed prompts, skills and models, and makes every write reversible.',
+ cols:['Bound','Equip','Protect'],
+ nodes:[
+  {id:'cap', name:'SENTINEL-CAP', role:'Session Capability Bounding: spend, scope, time to live', r:0,c:0,s:'des'},
+  {id:'saga', name:'SAGA', role:'Memory Orchestration: the context to start with', r:1,c:0,s:'des'},
+  {id:'prom', name:'PROMETHEUS', role:'Prompt Repository: versioned, tested prompts', r:1,c:1,s:'des'},
+  {id:'hec', name:'HECATE', role:'Model Routing: lawful, proven, affordable', r:2,c:1,s:'prop'},
+  {id:'dae', name:'DAEDALUS', role:'Skill Registry: skills rated by real outcomes', r:3,c:1,s:'des'},
+  {id:'rb', name:'ROLLBACK', role:'Reversibility and Snapshot: before every write', r:3,c:2,s:'des'}],
+ ins:[
+  {id:'i1', name:'Task intent', sub:'declared by the analyst, through Agent Orchestration', r:0, key:1, chk:'Analyst identity and session grant (AEGIS)'},
+  {id:'i2', name:'Prior context', sub:'MNEMOSYNE lessons, TESSERA facts', r:1, chk:'Only what the session’s scope can see'},
+  {id:'i3', name:'Budget and policy', sub:'PLUTUS budget, NOMOS policy', r:2, chk:'Current policy version'}],
+ outs:[
+  {id:'o1', name:'Handle request', sub:'to the Credential Broker', r:0, key:1, chk:'Minimum handles for the declared intent'},
+  {id:'o2', name:'Rollback points', sub:'to the analyst, 72-hour window', r:1, chk:'Analyst review at session close'},
+  {id:'o3', name:'Model calls', sub:'to the routed model endpoint', r:2, chk:'Route recorded with the model version'},
+  {id:'o4', name:'Tool calls', sub:'through the MCP gateway', r:3, key:1, chk:'Snapshot taken and cost debited first'}],
+ edges:[['i1','cap',1],['i3','cap',1],['cap','o1',2],['i2','saga',3],['saga','prom',3],['cap','hec',3],['hec','o3',3],['cap','dae',4],['dae','rb',5],['rb','o4',5],['rb','o2',6]],
+ steps:['The analyst declares the task intent, and SENTINEL-CAP sets the envelope inside budget and policy.',
+  'The envelope goes to the Credential Broker, which issues only the handles that intent needs.',
+  'SAGA assembles prior context, PROMETHEUS supplies the governed prompt, and HECATE picks a lawful, proven, affordable model.',
+  'DAEDALUS supplies tested skills, limited by the envelope.',
+  'Before every write, ROLLBACK takes a snapshot; the tool call then leaves through the MCP gateway.',
+  'At close, rollback points go to the analyst, who can reverse any unintended action within 72 hours.'],
+ rule:'Agents never hold raw credentials, and every write can be undone. Agent Controls wraps Agent Orchestration; it is not a separate agent runtime. Formerly AIAS.'},
+
+{id:'provenance', group:'SI orchestration and assurance', tab:'Provenance and Custody', name:'Provenance and Custody',
+ sum:'A signed, tamper-evident record of every significant event, and the gate that decides what learned content may leave its scope.',
+ cols:['Record','Derive','Release'],
+ nodes:[
+  {id:'moirai', name:'MOIRAI', role:'Provenance chain: signed, hash-chained, timestamped', r:0,c:0,s:'des'},
+  {id:'codex', name:'CODEX', role:'Document Provenance: which sessions and sources made this', r:0,c:1,s:'des'},
+  {id:'logos', name:'LOGOS', role:'Claim, Evidence and Execution Audit', r:1,c:1,s:'des'},
+  {id:'mc', name:'Memory Custody', role:'promotion gate between scopes', r:2,c:2,s:'prop'}],
+ ins:[
+  {id:'i1', name:'Signed events', sub:'from every service and Agent Orchestration', r:0, key:1, chk:'Registered service accounts only'},
+  {id:'i2', name:'Reasoning traces and claims', sub:'from model outputs', r:1, chk:'Bound to the session on the chain'},
+  {id:'i3', name:'Promotion requests', sub:'lessons from MNEMOSYNE, SAGA, agent snapshots', r:2, key:1, chk:'Lineage to sources on the chain'}],
+ outs:[
+  {id:'o1', name:'Consumer package', sub:'provenance to IRIS and dissemination', r:0, chk:'Releasability (PROTEUS)'},
+  {id:'o2', name:'Oversight reporting', sub:'audit and IOB queries', r:1, chk:'Role-gated, read only'},
+  {id:'o3', name:'Promoted lessons', sub:'to the scoped TESSERA partition', r:2, key:1, chk:'Human approval recorded'},
+  {id:'o4', name:'Timestamp authority', sub:'RFC 3161 external anchors', r:3, chk:'Hashes only, no content'}],
+ edges:[['i1','moirai',1],['moirai','o4',1],['moirai','codex',2],['moirai','logos',3],['i2','logos',3],['moirai','mc',4],['i3','mc',4],['codex','o1',5],['logos','o2',5],['mc','o3',6]],
+ steps:['Every service signs its events; MOIRAI hash-chains them and anchors each batch with an external timestamp.',
+  'CODEX links finished documents to the sessions, claims and sources that made them.',
+  'LOGOS records what the SI did and cited, kept apart from its self-reported rationale.',
+  'Memory Custody takes promotion requests and checks lineage: abstract, screen, zero-context test, evidence threshold, human approval.',
+  'Provenance travels with products to IRIS and answers oversight queries.',
+  'Only approved lessons move up a scope, into the TESSERA partition.'],
+ rule:'The chain proves records were not altered after writing; it does not prove they were true or complete. When access is revoked, the chain is walked backward to find everything derived.'},
+
+{id:'trust', group:'SI orchestration and assurance', tab:'Trust Calibration', name:'Trust Calibration',
+ sum:'Ties how much people rely on the SI to verified outcomes, profiles what each model can actually do, and characterizes uncertainty.',
+ cols:['Evidence','Model','Signal'],
+ nodes:[
+  {id:'ale', name:'ALETHEIA', role:'Feedback and Ground Truth: weights real verification', r:0,c:0,s:'des'},
+  {id:'nem', name:'NEMESIS', role:'Outcome Feedback: did the assessment hold up?', r:1,c:0,s:'des'},
+  {id:'apo', name:'APORIA', role:'Capability Profiling: proven for this task type?', r:2,c:1,s:'prop'},
+  {id:'lethe', name:'LETHE', role:'Out-of-Distribution Screening', r:3,c:1,s:'prop'},
+  {id:'mimir', name:'MIMIR', role:'Trust Calibration: the reliance signal', r:0,c:2,s:'des'},
+  {id:'tyche', name:'TYCHE', role:'Uncertainty Characterization', r:3,c:2,s:'des'}],
+ ins:[
+  {id:'i1', name:'Analyst verification', sub:'the ATHENA verification queue', r:0, key:1, chk:'Five-factor weighting against click-through'},
+  {id:'i2', name:'Real-world outcomes', sub:'how assessments resolved', r:1, key:1, chk:'Unresolved cases stay in the denominator'},
+  {id:'i3', name:'Evaluations and drift', sub:'Astrolabe evals, KRONOS changes', r:2, chk:'Model version on every result'},
+  {id:'i4', name:'Live queries', sub:'from sessions and agents', r:3, chk:'Session scope (AEGIS)'}],
+ outs:[
+  {id:'o1', name:'Confidence signal', sub:'to the analyst in ATHENA', r:0, key:1, chk:'Per analyst, domain and model'},
+  {id:'o2', name:'Calibration for consumers', sub:'to the IRIS package', r:1, chk:'Travels with the product'},
+  {id:'o3', name:'Capability evidence', sub:'to HECATE model routing', r:2, chk:'Profiles by task type'},
+  {id:'o4', name:'Uncertainty profile', sub:'to the analyst and IRIS', r:3, key:1, chk:'Three questions for the analyst'}],
+ edges:[['i1','ale',1],['i2','nem',2],['nem','ale',2],['ale','mimir',3],['i3','apo',4],['apo','o3',4],['apo','mimir',4],['apo','tyche',5],['i4','lethe',5],['lethe','tyche',5],['mimir','o1',6],['mimir','o2',6],['tyche','o4',6]],
+ steps:['Analysts verify claims in the queue; ALETHEIA weights each act so real checking counts and click-through does not.',
+  'NEMESIS tracks whether assessments turned out right and feeds that ground truth to ALETHEIA.',
+  'MIMIR turns verified outcomes into a calibrated reliance signal.',
+  'APORIA profiles what each model has proven it can do; HECATE routes on it and MIMIR weighs it.',
+  'LETHE flags queries outside what the model was evaluated on, and TYCHE characterizes the uncertainty.',
+  'The confidence signal and uncertainty profile reach the analyst and travel with the product.'],
+ rule:'Keep three measures separate: model accuracy, human reliance and evidence quality. Outcome feedback ships with resolution tracking from day one.'},
+
+{id:'integrity', group:'SI orchestration and assurance', tab:'Inference Integrity', name:'Inference Integrity',
+ sum:'Checks what goes into the SI and what comes out of it, and learns from every attack it sees.',
+ cols:['Retrieve','Screen','Verify','Learn'],
+ nodes:[
+  {id:'hermes', name:'HERMES', role:'Retrieval Quality: the right material?', r:1,c:0,s:'des'},
+  {id:'scudo', name:'SCUDO', role:'Adversarial Screening: injection or poisoning?', r:0,c:1,s:'des'},
+  {id:'veritas', name:'VERITAS', role:'Corroboration: does the source say this?', r:2,c:2,s:'des'},
+  {id:'hades', name:'HADES', role:'Adversarial Repository: attacks tried, caught, missed', r:1,c:3,s:'des'},
+  {id:'kronos', name:'KRONOS', role:'Model Drift: what must be re-checked?', r:3,c:3,s:'des'}],
+ ins:[
+  {id:'i1', name:'Prompts and tool responses', sub:'from sessions and agents', r:0, key:1, chk:'Gateway and session scope'},
+  {id:'i2', name:'Retrieved chunks', sub:'validity-weighted by KAIROS (Operational Research)', r:1, key:1, chk:'Access inherited from the source'},
+  {id:'i4', name:'Draft response', sub:'model output before display', r:2, key:1, chk:'Bound to its session'},
+  {id:'i5', name:'Model versions', sub:'from HECATE and the endpoints', r:3, chk:'Version and checksum'}],
+ outs:[
+  {id:'o1', name:'Cleared context', sub:'input and chunks to the model', r:0, key:1, chk:'Blocked chunks dropped, never shown'},
+  {id:'o2', name:'Threat catalog', sub:'to SCUDO rules and the red team', r:1, chk:'Signed findings'},
+  {id:'o5', name:'Claim badges', sub:'GRND, PARAM or SYNTH, per claim', r:2, key:1, chk:'Unsupported claims queued for verification'},
+  {id:'o6', name:'Re-check alerts', sub:'to MIMIR, PROMETHEUS, DAEDALUS', r:3, chk:'Tied to the changed model version'}],
+ edges:[['i2','hermes',1],['hermes','scudo',2],['i1','scudo',2],['scudo','o1',2],['i4','veritas',3],['veritas','o5',3],['scudo','hades',4],['hades','o2',4],['i5','kronos',5],['kronos','o6',5]],
+ steps:['HERMES scores retrieval quality on results that arrive already weighted for validity by KAIROS in Operational Research.',
+  'SCUDO screens prompts, tool responses and retrieved chunks; blocked chunks are dropped before the model sees them.',
+  'VERITAS checks every claim in the draft against its cited source and badges it.',
+  'HADES records every attack tried, caught or missed, and feeds the screening catalog.',
+  'KRONOS detects model changes and triggers re-checks downstream.'],
+ rule:'Screening is supplemental, not a security boundary: a missed injection must never expand what an agent can do. Temporal validity, knowledge currency and media authenticity moved to Operational Research (KAIROS), Indications and Warning (ARGUS) and Content Processing (EIDOLON).'},
+
+{id:'governance', group:'SI orchestration and assurance', tab:'Policy and Oversight', name:'Policy and Oversight',
+ sum:'Who may do what under which policy: admission, policy screening, spend, and agent conduct over time.',
+ cols:['Admit','Screen','Account'],
+ nodes:[
+  {id:'aegis', name:'AEGIS', role:'Compartment and Classification Enforcement', r:0,c:0,s:'des'},
+  {id:'nomos', name:'NOMOS', role:'Policy and Guardrails: policy and analytic standards', r:1,c:1,s:'des'},
+  {id:'plutus', name:'PLUTUS', role:'Financial Governance: spend against budget', r:2,c:2,s:'des'},
+  {id:'acm', name:'Agent Conduct Monitoring', role:'each agent, across sessions, against its purpose', r:3,c:2,s:'prop'}],
+ ins:[
+  {id:'i1', name:'Analyst sign-in', sub:'ICAM identity, clearance, conflicts', r:0, key:1, chk:'External clearance and CoI registries'},
+  {id:'i2', name:'Prompts and outputs', sub:'every interaction', r:1, chk:'Session grant'},
+  {id:'i4', name:'Token usage', sub:'from model calls', r:2, chk:'Attributed to team and session'},
+  {id:'i5', name:'Agent event history', sub:'from the provenance chain', r:3, chk:'Read from the signed record'}],
+ outs:[
+  {id:'o1', name:'Scoped session grant', sub:'enforced by Cerbos and OpenFGA', r:0, key:1, chk:'Time-limited, revocable'},
+  {id:'o2', name:'Policy verdicts', sub:'to TERMINUS and LOGOS', r:1, chk:'Policy version recorded'},
+  {id:'o4', name:'Budget limits', sub:'to SENTINEL-CAP', r:2, chk:'Pause for the analyst near the bound'},
+  {id:'o5', name:'Conduct findings', sub:'to HADES and oversight', r:3, chk:'Refusal never counted as safety'}],
+ edges:[['i1','aegis',1],['aegis','o1',1],['aegis','nomos',2],['i2','nomos',2],['nomos','o2',2],['i4','plutus',3],['plutus','o4',3],['i5','acm',4],['acm','o5',4]],
+ steps:['At sign-in, AEGIS checks clearance, compartments and conflicts and issues a scoped session grant.',
+  'NOMOS screens inputs and outputs against policy and analytic standards.',
+  'PLUTUS meters inference spend against budget and hands limits to capability bounding.',
+  'Agent Conduct Monitoring reviews each agent’s history across sessions for drift from its declared purpose.'],
+ rule:'Decisions run on the Gateway and Identity layer (OpenFGA and Cerbos); Policy and Oversight keeps the classification and policy meaning. Formerly AI Governance. Coalition releasability (PROTEUS) moved to Tasking and Dissemination.'},
+
+/* ---------------- Mission platforms ---------------- */
+{id:'opresearch', group:'Capability platforms', tab:'Operational Research', name:'Operational Research',
+ sum:'Governed, auditable research: what has been done before, what the community learned, and a signed trail of every step.',
+ cols:['Understand','Recall','Run'],
+ nodes:[
+  {id:'mirror', name:'MIRROR', role:'Requirement Similarity: worked this before?', r:0,c:0,s:'des'},
+  {id:'ygg', name:'YGGDRASIL', role:'Ontology and Graph: one entity, every name', r:1,c:0,s:'des'},
+  {id:'scribe', name:'SCRIBE', role:'Semantic Document Diff: what changed?', r:2,c:0,s:'des'},
+  {id:'mnem', name:'MNEMOSYNE', role:'Institutional Knowledge: what we have learned', r:1,c:1,s:'des'},
+  {id:'pythia', name:'PYTHIA', role:'Anticipatory Surfacing: see it before asking', r:2,c:1,s:'des'},
+  {id:'oracle', name:'ORACLE', role:'Outcome Intelligence: where this may fail', r:3,c:1,s:'des'},
+  {id:'stoa', name:'STOA', role:'Research Orchestration, on Agent Orchestration’s Nebula', r:0,c:2,s:'des'},
+  {id:'kairos', name:'KAIROS', role:'Temporal Validity: still valid for this question?', r:4,c:1,s:'des'}],
+ ins:[
+  {id:'i1', name:'Requirement', sub:'from the requirements system or DIKE', r:0, key:1, chk:'Requester identity and compartment'},
+  {id:'i2', name:'Entities and documents', sub:'TESSERA and the Stacks', r:1, chk:'Access inherited from sources'},
+  {id:'i3', name:'Document versions', sub:'new editions of tracked sources', r:2, chk:'Source recorded on the chain'},
+  {id:'i4', name:'Past outcomes', sub:'from NEMESIS', r:3, chk:'Resolved and unresolved cases'},
+  {id:'i5', name:'Sources and supersession flags', sub:'from the Stacks ingest pipeline', r:4, chk:'Flags recorded at ingest'}],
+ outs:[
+  {id:'o1', name:'Methodology trail', sub:'signed, to CODEX', r:0, key:1, chk:'Every step, skill, source and conclusion'},
+  {id:'o2', name:'Analyst checkpoints', sub:'approve each sub-question', r:1, key:1, chk:'Nothing proceeds without approval'},
+  {id:'o3', name:'Proactive signals', sub:'to the analyst', r:2, chk:'Shown, never acted on alone'},
+  {id:'o4', name:'Lessons for promotion', sub:'to Memory Custody', r:3, chk:'Stay in scope until approved'},
+  {id:'o5', name:'Validity weighting', sub:'to THEMIS retrieval (HERMES)', r:4, chk:'Versioned, signed to the chain'}],
+ edges:[['i1','mirror',1],['i2','ygg',2],['ygg','mnem',2],['i4','oracle',3],['mirror','oracle',3],['i5','kairos',3],['kairos','o5',3],['kairos','stoa',4],['mirror','stoa',4],['mnem','stoa',4],['oracle','stoa',4],['stoa','o2',4],['i3','scribe',5],['scribe','pythia',5],['mnem','pythia',5],['pythia','o3',5],['stoa','o1',6],['mnem','o4',6]],
+ steps:['A requirement arrives, and MIRROR finds similar past requirements and how they went.',
+  'YGGDRASIL resolves entities across their names, and MNEMOSYNE adds what the community has learned.',
+  'ORACLE uses past outcomes to flag where this approach may fail, and KAIROS judges whether each source still holds for this question.',
+  'STOA decomposes the requirement and runs each step, with an analyst checkpoint after each partial answer.',
+  'SCRIBE tracks changes in sources, and PYTHIA surfaces what the analyst should see before asking.',
+  'STOA signs the methodology trail to CODEX; new lessons go to Memory Custody.'],
+ rule:'The analyst approves the decomposition and every partial answer. MNEMOSYNE keeps its lessons in a scoped partition of TESSERA, not its own store.'},
+
+{id:'warning', group:'Capability platforms', tab:'Indications and Warning', name:'Indications and Warning',
+ sum:'Seeing it coming: anomalies, trends and weak signals fused into strategic warning, and gaps passed to tasking.',
+ cols:['Detect','Fuse','Warn'],
+ nodes:[
+  {id:'cass', name:'CASSANDRA', role:'Anomaly Detection: departing from pattern?', r:0,c:0,s:'des'},
+  {id:'chronos', name:'CHRONOS', role:'Temporal Reasoning: where is this heading?', r:1,c:0,s:'des'},
+  {id:'lacuna', name:'ARGUS-LACUNA', role:'Collection Gap: what coverage do we lack?', r:3,c:0,s:'des'},
+  {id:'argus', name:'ARGUS', role:'Knowledge Currency: has the world moved on?', r:4,c:0,s:'des'},
+  {id:'lach', name:'LACHESIS', role:'Weak Signal Fusion: do they add up?', r:0,c:1,s:'des'},
+  {id:'janus', name:'JANUS', role:'Cross-Requirement Fusion: one problem?', r:2,c:1,s:'des'},
+  {id:'sentinel', name:'SENTINEL', role:'Strategic Warning Synthesis', r:1,c:2,s:'des'}],
+ ins:[
+  {id:'i1', name:'Entity activity', sub:'YGGDRASIL graph and TESSERA', r:0, key:1, chk:'Compartment scope'},
+  {id:'i2', name:'Trends over time', sub:'time series per entity and topic', r:1, chk:'Source and time recorded'},
+  {id:'i3', name:'Open requirements', sub:'from MIRROR', r:2, chk:'Requester access'},
+  {id:'i4', name:'Collection coverage', sub:'what sources and sensors cover', r:3, chk:'Gap stated, content not revealed'},
+  {id:'i5', name:'Corpus and world events', sub:'what we hold against what is happening', r:4, chk:'Source and time recorded'}],
+ outs:[
+  {id:'o3', name:'Early signals', sub:'to PYTHIA', r:0, chk:'Shadow mode until gated'},
+  {id:'o1', name:'Strategic warning', sub:'to senior analysts and IRIS', r:1, key:1, chk:'Analyst review before release'},
+  {id:'o2', name:'Collection gaps', sub:'to DIKE for tasking', r:3, key:1, chk:'Becomes a formal requirement'},
+  {id:'o4', name:'Currency alerts', sub:'to DIKE, KAIROS and TYCHE', r:4, chk:'Gap stated, content not revealed'}],
+ edges:[['i1','cass',1],['i2','chronos',1],['cass','lach',2],['i3','janus',2],['lach','o3',2],['lach','sentinel',3],['chronos','sentinel',3],['janus','sentinel',3],['sentinel','o1',3],['i4','lacuna',4],['i5','argus',4],['argus','lacuna',4],['argus','o4',4],['lacuna','o2',4]],
+ steps:['CASSANDRA flags entities departing from their pattern; CHRONOS reasons about where trends are heading.',
+  'LACHESIS fuses scattered weak signals, and JANUS spots separate requirements chasing one problem.',
+  'SENTINEL synthesizes an emerging warning for senior analysts and leadership.',
+  'ARGUS notices where the world has moved past our corpus, and ARGUS-LACUNA turns that and other coverage gaps into gaps for tasking.'],
+ rule:'Rare-event detection produces mostly false alerts unless tested on frozen historical data and future-period holdouts. Run in shadow mode before anything escalates.'},
+
+{id:'tasking', group:'Capability platforms', tab:'Tasking and Dissemination', name:'Tasking and Dissemination',
+ sum:'Closes the intelligence cycle: gaps become collection requirements, and finished judgments clear partner caveats and reach decision-makers with their confidence intact.',
+ cols:['Task','Disseminate'],
+ nodes:[
+  {id:'dike', name:'DIKE', role:'Tasking Integration: gaps to requirements and back', r:0,c:0,s:'des'},
+  {id:'iris', name:'IRIS', role:'Policymaker Communication: the consumer package', r:2,c:1,s:'des'},
+  {id:'proteus', name:'PROTEUS', role:'Coalition Liaison: partner caveats and release', r:4,c:0,s:'des'}],
+ ins:[
+  {id:'i1', name:'Collection gaps', sub:'from ARGUS-LACUNA and ARGUS', r:0, key:1, chk:'Gap stated, content not revealed'},
+  {id:'i2', name:'Collection results', sub:'returned against requirements', r:1, chk:'Matched to the originating gap'},
+  {id:'i3', name:'Finished assessments', sub:'from STOA and SENTINEL', r:2, key:1, chk:'Analyst sign-off'},
+  {id:'i4', name:'Provenance and confidence', sub:'CODEX, MIMIR and TYCHE', r:3, chk:'Signed on the chain'},
+  {id:'i5', name:'Partner-sourced material', sub:'tagged with partner and caveats', r:4, chk:'Partner registry entry exists'}],
+ outs:[
+  {id:'o1', name:'Collection requirements', sub:'to the requirements system', r:0, key:1, chk:'Existing system stays the owner'},
+  {id:'o2', name:'Corpus ingestion', sub:'results back to the analyst', r:1, chk:'Access inherited from the source'},
+  {id:'o3', name:'Consumer package', sub:'to the dissemination system', r:2, key:1, chk:'Confidence and falsifiers travel with it'},
+  {id:'o4', name:'Release decisions', sub:'signed to the chain, for oversight', r:4, chk:'Blocked until caveats are met'}],
+ edges:[['i1','dike',1],['dike','o1',1],['i2','dike',2],['dike','o2',2],['i3','iris',3],['i4','iris',3],['i5','proteus',3],['proteus','iris',3],['proteus','o4',3],['iris','o3',4]],
+ steps:['Collection gaps become formal requirements in the existing requirements system.',
+  'Results flow back into the corpus and to the analyst who asked.',
+  'PROTEUS checks partner caveats, and IRIS packages the finished judgment with its provenance, calibration and uncertainty once release is cleared.',
+  'The consumer package travels with the product into dissemination.'],
+ rule:'PROTEUS registry entries are decisions of the designated policy authority, not of this platform’s team. DIKE plugs into the requirements system rather than replacing it. IRIS travels with the product so confidence and falsification indicators are not lost at the last step.'},
+
+/* ---------------- Domain and shared ---------------- */
+{id:'lps', group:'Capability platforms', tab:'Content Processing', name:'Content Processing',
+ sum:'Renders foreign-language content into usable text and checks media for tampering, with the uncertainty intact. Consumers name a capability, never a model.',
+ cols:['Intake','Process','Assure','Deliver'],
+ nodes:[
+  {id:'jobs', name:'Jobs and capabilities', role:'one job surface for every consumer', r:0,c:0,s:'plan'},
+  {id:'ext', name:'Extraction and segments', role:'documents split into addressable segments', r:1,c:0,s:'plan'},
+  {id:'reg', name:'Model registry', role:'registered engines and their provenance', r:2,c:0,s:'plan'},
+  {id:'mem', name:'Memories and terminology', role:'translation memories, glossaries', r:3,c:0,s:'plan'},
+  {id:'ident', name:'Identification', role:'language ID, detection (no biometrics)', r:0,c:1,s:'plan'},
+  {id:'recog', name:'Recognition', role:'OCR, layout and transcription', r:1,c:1,s:'plan'},
+  {id:'trans', name:'Translation', role:'translation and transliteration', r:2,c:1,s:'plan'},
+  {id:'eidolon', name:'EIDOLON', role:'Media authenticity: signs of tampering?', r:4,c:1,s:'des'},
+  {id:'conf', name:'Confidence and calibration', role:'assert, review, triage or refuse', r:2,c:2,s:'plan'},
+  {id:'eval', name:'Evaluations', role:'engine quality by language and domain', r:3,c:2,s:'plan'},
+  {id:'reasm', name:'Reassembly', role:'byte-identical output document', r:2,c:3,s:'plan'},
+  {id:'work', name:'Events and worklists', role:'review queues for linguists', r:3,c:3,s:'plan'},
+  {id:'post', name:'Post-edits and adaptation', role:'linguist corrections, kept', r:4,c:3,s:'plan'}],
+ ins:[
+  {id:'i1', name:'Job request', sub:'through the gateway, naming a capability', r:0, key:1, chk:'Caller identity and job scope'},
+  {id:'i2', name:'Source content', sub:'documents and audio from the Stacks', r:1, key:1, chk:'Access inherited from the source'},
+  {id:'i3', name:'Glossaries and terms', sub:'from reference data', r:3, chk:'Controlled vocabulary version'},
+  {id:'i4', name:'Media', sub:'images, audio and video to check', r:4, chk:'Access inherited from the source'}],
+ outs:[
+  {id:'o1', name:'Rendered output', sub:'with confidence per segment', r:2, key:1, chk:'Weakest step sets the confidence'},
+  {id:'o2', name:'Review tasks', sub:'to linguists', r:3, chk:'Review and triage tiers only'}],
+ edges:[['i1','jobs',1],['jobs','ext',1],['i2','ext',1],['ext','ident',2],['ident','recog',2],['recog','trans',3],['reg','recog',3],['i3','mem',3],['mem','trans',3],['trans','conf',4],['i4','eidolon',2],['eidolon','conf',4],['eval','conf',4],['conf','reasm',5],['conf','work',5],['reasm','o1',5],['work','o2',6],['work','post',6],['post','mem',6,'loop']],
+ steps:['A consumer submits a job naming a capability, and the content is extracted into segments.',
+  'Language is identified and text is recognized from images or audio; EIDOLON checks media for tampering.',
+  'Recognition and translation run on registered models, drawing on translation memories and terminology.',
+  'Every step reports confidence, checked against evaluations.',
+  'Results are tiered: assert goes to reassembly; review and triage go to linguists’ worklists.',
+  'Linguists’ post-edits feed back into memories and model adaptation.'],
+ rule:'Confidence compounds downward: no chained result may report more confidence than its weakest step. Refusal is a legitimate result.'},
+
+{id:'gsp', group:'Capability platforms', tab:'Geospatial', name:'Geospatial',
+ sum:'A living map of the world inside the wire: every feature has a persistent identity, provenance and confidence.',
+ cols:['Ingest','Model','Project','Serve'],
+ nodes:[
+  {id:'conn', name:'Source connectors', role:'open, commercial and partner feeds', r:0,c:0,s:'plan'},
+  {id:'xfer', name:'One-way transfer', role:'into the high side', r:1,c:0,s:'plan'},
+  {id:'lineage', name:'Provenance and lineage', role:'where every feature came from', r:0,c:1,s:'plan'},
+  {id:'confl', name:'Conflation engine', role:'match features to persistent identities', r:1,c:1,s:'plan'},
+  {id:'canon', name:'Canonical entity store', role:'PostGIS; no source is authoritative', r:2,c:1,s:'plan'},
+  {id:'evlog', name:'Durable event log', role:'NATS JetStream, every change', r:3,c:1,s:'plan'},
+  {id:'tileimp', name:'Tile-impact service', role:'refresh by data version, not on a clock', r:2,c:2,s:'plan'},
+  {id:'proj', name:'Read projections', role:'query-shaped views of the world', r:3,c:2,s:'plan'},
+  {id:'search', name:'Search index', role:'features and places', r:4,c:2,s:'plan'},
+  {id:'tiles', name:'Map tiles and client', role:'Martin tiles, MapLibre', r:2,c:3,s:'plan'},
+  {id:'analytics', name:'Analytics and routing', role:'H3 layers, Named Areas, routing, terrain', r:3,c:3,s:'plan'},
+  {id:'mission', name:'Mission knowledge layer', role:'assessments that reference by identity', r:5,c:3,s:'plan'}],
+ ins:[
+  {id:'i1', name:'Source feeds', sub:'open, commercial and partner data', r:0, key:1, chk:'One-way transfer; provenance on every feature'},
+  {id:'i2', name:'Mission assessments', sub:'from analysts and mission platforms', r:5, key:1, chk:'Mission scope; never written to the canonical world'}],
+ outs:[
+  {id:'o0', name:'Lineage records', sub:'anchored to the provenance chain', r:0, chk:'Signed events'},
+  {id:'o1', name:'Maps and tiles', sub:'to SuperApps and mission platforms', r:2, key:1, chk:'Gateway; tiles keyed by data version'},
+  {id:'o2', name:'Feature and analytics APIs', sub:'through the gateway', r:3, key:1, chk:'Caller scope (Cerbos)'},
+  {id:'o3', name:'Search results', sub:'features and places', r:4, chk:'Caller scope (Cerbos)'},
+  {id:'o4', name:'Mission overlays', sub:'shown over the canonical map', r:5, chk:'Mission scope'}],
+ edges:[['i1','conn',1],['conn','xfer',1],['xfer','confl',2],['confl','lineage',2],['confl','canon',2],['lineage','o0',2],['canon','evlog',3],['evlog','proj',4],['evlog','tileimp',4],['evlog','search',4],['tileimp','tiles',4],['proj','analytics',5],['tiles','o1',5],['analytics','o2',5],['search','o3',5],['i2','mission',6],['mission','o4',6]],
+ steps:['Source feeds arrive through connectors and a one-way transfer.',
+  'The conflation engine matches each feature to a persistent identity and records its provenance and confidence.',
+  'The canonical store writes every change to a durable event log.',
+  'Projections, search and the tile-impact service update from the log.',
+  'Maps, feature and analytics APIs, and search leave through the gateway.',
+  'Mission assessments live in their own layer and reference the canonical world by identity.'],
+ rule:'Mission assessments reference the canonical world by identity and never write back into it.'},
+
+{id:'records', group:'Capability platforms', tab:'Records', name:'Records',
+ sum:'The firm’s system of record, born headless: matters, documents, records and files, with policy deciding oversight.',
+ cols:['Request','Decide','Approve','Record'],
+ nodes:[
+  {id:'actions', name:'File actions', role:'declare, file, hold, release, dispose', r:0,c:0,s:'plan'},
+  {id:'import', name:'Imports', role:'bulk loads from legacy systems', r:3,c:0,s:'plan'},
+  {id:'policy', name:'Walls and policies', role:'decide auto, review or govern', r:0,c:1,s:'plan'},
+  {id:'control', name:'Control plane', role:'series, schemas, retention, numbering', r:1,c:1,s:'plan'},
+  {id:'wf', name:'Workflows and worklists', role:'approver is never the requester', r:1,c:2,s:'plan'},
+  {id:'data', name:'Matters and records', role:'documents, records, files', r:0,c:3,s:'plan'},
+  {id:'events', name:'Events', role:'the audit log', r:1,c:3,s:'plan'},
+  {id:'holds', name:'Holds and dispositions', role:'certified destruction', r:2,c:3,s:'plan'},
+  {id:'party', name:'Party graph', role:'entities, assertions, relationships', r:3,c:3,s:'plan'}],
+ ins:[
+  {id:'i1', name:'File actions', sub:'from apps and agents, through the gateway', r:0, key:1, chk:'Cerbos decision; ethical walls'},
+  {id:'i2', name:'Declarations', sub:'from Collaboration', r:1, chk:'Same action path as any caller'},
+  {id:'i3', name:'Legacy imports', sub:'from existing systems', r:3, key:1, chk:'Mapped to the file plan first'}],
+ outs:[
+  {id:'o1', name:'Records and documents', sub:'through the API', r:0, key:1, chk:'Walls and caller scope'},
+  {id:'o2', name:'Audit events', sub:'anchored to the provenance chain', r:1, chk:'Signed, append-only'},
+  {id:'o3', name:'Dispositions and exports', sub:'certificates and transfers', r:2, chk:'Govern tier, role-gated'},
+  {id:'o4', name:'Conflict checks and search', sub:'to intake and search', r:3, chk:'Walls applied to results'}],
+ edges:[['i1','actions',1],['i2','actions',1],['actions','policy',2],['control','policy',2],['policy','data',2],['policy','wf',3],['wf','data',4],['data','events',4],['data','o1',4],['events','o2',4],['wf','holds',5],['holds','o3',5],['i3','import',6],['import','party',6],['party','o4',6]],
+ steps:['Apps, agents and Collaboration request file actions through the API.',
+  'Policy decides the tier: auto runs now, using the control plane’s file plan and retention.',
+  'Review and govern actions go to worklists, where the approver is never the requester.',
+  'Approved actions change matters, documents, records and files, and every change is an audit event.',
+  'Holds block disposition until released; dispositions are certified and exported.',
+  'Imports build the party graph used for conflict checks.'],
+ rule:'Policy decides whether an action runs now or goes to review. The caller never chooses.'},
+
+{id:'collab', group:'Capability platforms', tab:'Collaboration', name:'Collaboration',
+ sum:'2-workload cluster split: our Collaboration Facade enforces target access ∩ share and mints ≤10m grantTokens in front of an un-forked, Istio-locked Self-Hosted Hypothesis (h) engine, wrapped in Trenchcoat’s <tc-annotator>.',
+ cols:['Facade & AuthZ','Hypothesis (h)','Govern & Sync','Deliver'],
+ nodes:[
+  {id:'facade', name:'Collaboration Facade', role:'MACH1 API · OpenFGA gate · ≤10m grantToken bridge', r:0,c:0,s:'plan'},
+  {id:'reanchor', name:'Re-anchoring', role:'follows target object to its new version', r:3,c:0,s:'plan'},
+  {id:'hypo', name:'Self-Hosted Hypothesis (h)', role:'Python/Pyramid web + workers · no public groups · local search', r:0,c:1,s:'plan'},
+  {id:'tags', name:'Collections and tags', role:'bookmarks, notes, controlled reference tags', r:2,c:1,s:'plan'},
+  {id:'vis', name:'Visibility (target ∩ share)', role:'OpenFGA group sync + read-time check', r:0,c:2,s:'plan'},
+  {id:'events', name:'MOIRAI & Atheneum sync', role:'signed create/edit/delete events to Kafka', r:2,c:2,s:'plan'},
+  {id:'declare', name:'Declarations', role:'context made a fixed record in Records', r:0,c:3,s:'plan'},
+  {id:'notify', name:'Subscriptions', role:'follows and notifications', r:1,c:3,s:'plan'},
+  {id:'search', name:'Portfolio search feed', role:'authorized text pushed to Stacks/Atheneum', r:2,c:3,s:'plan'}],
+ ins:[
+  {id:'i1', name:'Trenchcoat <tc-annotator>', sub:'SuperApp sidebar via Tyk Gateway', r:0, key:1, chk:'Thin ICAM JWT + author sees target'},
+  {id:'i2', name:'Target access (Mission AuthZ)', sub:'Cerbos + OpenFGA across Records, Geo, TESSERA', r:1, key:1, chk:'Checked at read/write time, never cached'},
+  {id:'i3', name:'Controlled tags', sub:'from reference data', r:2, chk:'Vocabulary version'},
+  {id:'i4', name:'Object version changes', sub:'events from host platforms', r:3, chk:'Signed source event'}],
+ outs:[
+  {id:'o1', name:'Declared context', sub:'to Records', r:0, chk:'Records action path and policy'},
+  {id:'o2', name:'Notifications', sub:'to followers', r:1, chk:'Visibility rule applied'},
+  {id:'o3', name:'Signed events & search', sub:'to MOIRAI and Enterprise Elastic via Kafka', r:2, chk:'Decoupled from h local search index'},
+  {id:'o4', name:'Context in <tc-annotator>', sub:'beside the object it describes', r:3, key:1, chk:'Target access ∩ share + ≤10m grantToken'}],
+ edges:[['i1','facade',1],['i2','facade',1],['facade','hypo',2],['i3','tags',2],['tags','hypo',2],['hypo','vis',3],['vis','o4',3],['hypo','events',4],['events','search',4],['vis','notify',4],['notify','o2',4],['search','o3',4],['i4','reanchor',5],['reanchor','hypo',5],['vis','declare',6],['declare','o1',6]],
+ steps:['Trenchcoat’s <tc-annotator> sends requests through Tyk to the Collaboration Facade, which checks Enterprise Floor ∩ Target Access via Mission AuthZ (Cerbos + OpenFGA).',
+  'The Facade mints a short-lived (≤10m) Hypothesis Third-Party Authority grantToken and proxies over Istio mTLS to un-forked Self-Hosted Hypothesis (h); public groups and local signups are disabled.',
+  'Istio AuthorizationPolicy blocks all direct ingress to Hypothesis (h)—only the Collaboration Facade SPIFFE identity can call it, enforcing target access ∩ share on every read.',
+  'Hypothesis (h) uses a cluster-local search index for anchoring (decoupled from Enterprise Elastic), while the Facade emits signed events to Kafka for MOIRAI provenance and authorized portfolio search.',
+  'When host objects change version, re-anchoring moves selectors to the new version without copying the underlying target.',
+  'Declaring an annotation sends it through Records’ standard policy-gated action path as a fixed record.'],
+ rule:'Never fork Hypothesis (h) to embed ICAM or OpenFGA logic. Keep upstream h clean behind an Istio-locked Collaboration Facade, disable public groups, and never couple h’s local search index to Enterprise Elastic.'},
+
+/* ---------------- Knowledge ---------------- */
+{id:'knowledge', group:'Knowledge and content', tab:'Knowledge layer', name:'Knowledge and content',
+ sum:'Two warehouses, the knowledge substrate built from them, scoped lessons, and the shared vocabulary every platform classifies against.',
+ cols:['Warehouses','Knowledge'],
+ nodes:[
+  {id:'stacks', name:'The Stacks', role:'collected content, on enterprise Elastic', r:0,c:0,s:'run'},
+  {id:'athen', name:'The Atheneum', role:'content the org creates, on Elastic', r:1,c:0,s:'plan'},
+  {id:'ref', name:'Reference data', role:'vocabularies and terms', r:3,c:0,s:'run'},
+  {id:'tessera', name:'TESSERA', role:'entities and facts about the world', r:0,c:1,s:'plan'},
+  {id:'part', name:'MNEMOSYNE partition', role:'scoped lessons inside TESSERA’s store', r:2,c:1,s:'plan'}],
+ ins:[
+  {id:'i1', name:'Collected content', sub:'collection systems and corpus ingestion', r:0, key:1, chk:'Markings carried from the source'},
+  {id:'i2', name:'Created content', sub:'Records, Collaboration bodies, products', r:1, chk:'Creator scope and markings'},
+  {id:'i3', name:'Approved lessons', sub:'through Memory Custody only', r:2, key:1, chk:'Promotion gate and human approval'},
+  {id:'i4', name:'Vocabulary changes', sub:'from data stewards', r:3, chk:'Steward approval, versioned'}],
+ outs:[
+  {id:'o1', name:'Retrieval for SI', sub:'checked by HERMES and SCUDO', r:0, key:1, chk:'Access inherited from sources'},
+  {id:'o2', name:'Search across warehouses', sub:'through the gateway', r:1, chk:'Caller scope'},
+  {id:'o3', name:'Starting context', sub:'to SAGA and STOA', r:2, chk:'Scope of the session'},
+  {id:'o4', name:'Controlled terms', sub:'to Records, Content Processing, Geospatial, Collaboration', r:3, chk:'Published versions only'}],
+ edges:[['i1','stacks',1],['i2','athen',1],['stacks','tessera',2],['athen','tessera',2],['i3','part',3],['part','o3',3],['tessera','o1',4],['athen','o2',4],['i4','ref',5],['ref','o4',5]],
+ steps:['Collected content lands in the Stacks; content the org creates lands in the Atheneum. Both run on enterprise Elastic.',
+  'TESSERA extracts entities and facts from both warehouses.',
+  'Only lessons approved by Memory Custody reach MNEMOSYNE’s scoped partition.',
+  'Retrieval for SI passes HERMES and SCUDO before a model sees it.',
+  'Reference data publishes the controlled terms every platform classifies against.'],
+ rule:'Learned memory stays where it was learned until Memory Custody promotes it. Derived artifacts inherit the access level of the sources they came from. Open question: can TESSERA carry compartment-level markings?'},
+
+/* ---------------- Cross-cutting ---------------- */
+{id:'entsim', group:'Knowledge and content', tab:'Entity Similarity', name:'Entity Similarity',
+ sum:'Proposed shared service that finds people, places, organizations and things like a given one, explains every match, and never reveals an entity the caller cannot see. Built on TESSERA, so it is planned until TESSERA runs.',
+ cols:['Signals','Score','Filter'],
+ nodes:[
+  {id:'attr', name:'Attribute signal', role:'names, types, roles, normalized to reference data', r:0,c:0,s:'plan'},
+  {id:'rel', name:'Relationship signal', role:'shared links in TESSERA’s graph', r:1,c:0,s:'plan'},
+  {id:'text', name:'Text signal', role:'descriptions across the Stacks and the Atheneum', r:2,c:0,s:'plan'},
+  {id:'place', name:'Place signal', role:'Geospatial owns similarity for places', r:3,c:0,s:'plan'},
+  {id:'score', name:'Similarity scoring', role:'enterprise Elastic vectors plus graph overlap', r:1,c:1,s:'plan'},
+  {id:'explain', name:'Match explanation', role:'reasons and a confidence level per match', r:2,c:1,s:'plan'},
+  {id:'filter', name:'Access filter', role:'Cerbos and OpenFGA: only what you may see', r:1,c:2,s:'tbc'}],
+ ins:[
+  {id:'i1', name:'Seed entity', sub:'a person, place, organization or thing, from an analyst or agent', r:1, key:1, chk:'Caller must be able to see the seed'},
+  {id:'i2', name:'Graph and text changes', sub:'from TESSERA, the Stacks and the Atheneum', r:2, chk:'Re-indexed with source markings'},
+  {id:'i3', name:'Place features', sub:'from Geospatial', r:3, chk:'Geospatial access rules'}],
+ outs:[
+  {id:'o0', name:'Query record', sub:'what was asked and returned (MOIRAI)', r:0, chk:'Signed to the provenance chain'},
+  {id:'o1', name:'Similar entities', sub:'ranked, each with its reasons and confidence', r:1, key:1, chk:'Only entities the caller may see'},
+  {id:'o2', name:'Gap notice', sub:'similar entities exist that you cannot see', r:2, chk:'Never names or counts them'},
+  {id:'o3', name:'Possible same-entity flag', sub:'to entity resolution, only when a person raises it', r:3, chk:'Separate claim, separate review'}],
+ edges:[['i1','rel',1],['i2','rel',2],['i2','text',2],['i3','place',2],['attr','score',2],['rel','score',2],['text','score',2],['place','score',2],['score','explain',3],['explain','filter',4],['filter','o1',4],['filter','o2',5],['filter','o3',6],['score','o0',7]],
+ steps:['An analyst or agent picks a seed entity they can already see, and its own signals are read.',
+  'Four signals feed scoring: attributes normalized to reference data, shared relationships in TESSERA’s graph, how the entity is described across the Stacks and the Atheneum, and, for places, Geospatial’s own similarity.',
+  'Each match gets its reasons, such as “shares three associates, same region,” and a confidence level.',
+  'Results are filtered to what this caller may see before anything is returned.',
+  'If similar entities exist that the caller cannot see, they get a gap notice that does not name them.',
+  'Similar is not the same: a likely same-entity match goes to entity resolution only when a person flags it.',
+  'Every query and its results are recorded to the provenance chain.'],
+ rule:'Similarity must never become a way to discover what you are not allowed to see, and “alike” is never treated as “the same.” Every match explains itself.'},
+
+{id:'factory', group:'Cross-cutting', tab:'Knowledge Factory', name:'Knowledge Factory',
+ sum:'Not a platform: one loop across seven platforms. It delivers checked, scoped context to every SI session, and it learns from every session through flags, a curator agent and an approval gate, so no agent rewrites what other agents know.',
+ cols:['Supply','Scope','Assemble','Check','Improve'],
+ nodes:[
+  {id:'tessera', name:'TESSERA', role:'entities and facts about the world', r:0,c:0,s:'plan'},
+  {id:'stacks', name:'The Stacks and the Atheneum', role:'collected and created documents', r:1,c:0,s:'run'},
+  {id:'skills', name:'Skills library', role:'how we do the work, versioned like code', r:4,c:0,s:'plan'},
+  {id:'mnem', name:'MNEMOSYNE partition', role:'lessons, gated by Memory Custody', r:3,c:0,s:'plan'},
+  {id:'ref', name:'Reference data', role:'controlled terms', r:2,c:0,s:'run'},
+  {id:'aegis', name:'AEGIS', role:'session grant: what this person may see', r:0,c:1,s:'des'},
+  {id:'authz', name:'Cerbos and OpenFGA', role:'what this agent may read for this person', r:1,c:1,s:'tbc'},
+  {id:'guide', name:'Data access guidance', role:'MCP registry: where live data is and how to query it', r:2,c:1,s:'plan'},
+  {id:'saga', name:'SAGA', role:'assembles each session’s starting context', r:0,c:2,s:'des'},
+  {id:'kairos', name:'KAIROS', role:'still valid for this question?', r:0,c:3,s:'des'},
+  {id:'hermes', name:'HERMES', role:'the right material?', r:1,c:3,s:'des'},
+  {id:'scudo', name:'SCUDO', role:'injection or poisoning?', r:2,c:3,s:'des'},
+  {id:'flags', name:'Knowledge flags', role:'missing or wrong, raised by agents and analysts through one MCP tool', r:3,c:4,s:'plan'},
+  {id:'curator', name:'Curator agent', role:'drafts fixes from flags, traces, corrections and source changes', r:4,c:4,s:'plan'},
+  {id:'custody', name:'Memory Custody', role:'approves every change; a person where rules require', r:5,c:4,s:'plan'}],
+ ins:[
+  {id:'i1', name:'Session start', sub:'an analyst or agent task, with its scope', r:0, key:1, chk:'ICAM identity and task intent'},
+  {id:'i2', name:'New knowledge', sub:'extracted from collected and created content', r:1, chk:'Markings carried from the source'}],
+ outs:[
+  {id:'o1', name:'Cleared context', sub:'to the model, through Agent Orchestration', r:0, key:1, chk:'Scoped, checked and recorded'},
+  {id:'o2', name:'Context record', sub:'what each session was given (MOIRAI, LOGOS); the curator reads it as traces', r:6, chk:'Signed to the provenance chain'},
+  {id:'o3', name:'Gap notice', sub:'relevant material exists that you cannot see', r:7, chk:'Content never revealed'}],
+ edges:[['i1','aegis',1],['aegis','authz',1],['i2','tessera',2],['tessera','authz',2],['stacks','authz',2],['skills','authz',2],['mnem','authz',2],['ref','authz',2],['authz','saga',3],['guide','saga',3],['saga','kairos',4],['kairos','hermes',4],['hermes','scudo',4],['scudo','o1',5],['saga','o2',5],['authz','o3',6],['saga','flags',7],['flags','curator',7],['curator','custody',8],['custody','skills',8,'loop'],['custody','guide',8,'loop']],
+ steps:['A session starts, and AEGIS sets what this person may see as a scoped grant.',
+  'The sources offer candidates: TESSERA facts, documents from the Stacks and the Atheneum, skills for the task, MNEMOSYNE lessons and reference terms. Cerbos and OpenFGA filter them to what this agent may read for this person.',
+  'SAGA assembles the starting context from what passes the filter, with data access guidance for any live source the task needs.',
+  'KAIROS weighs validity for the question, HERMES scores retrieval quality, and SCUDO screens for injection.',
+  'Cleared context goes to the model, and a signed record of what the session was given goes to the chain.',
+  'If relevant material exists that the person cannot see, they get a gap notice without its content.',
+  'During work, agents and analysts flag knowledge that is missing or wrong. The curator agent reads the flags, the session traces, analyst corrections and source changes, and drafts a fix.',
+  'Memory Custody approves each fix, with a person where the rules require it, before it reaches the skills library, data access guidance, TESSERA or MNEMOSYNE. The next session uses the fix.'],
+ rule:'The curator proposes and Memory Custody approves: no agent writes directly to what other agents know. Every source keeps its owner, derived knowledge inherits the access level of its sources, every change is signed and can be rolled back, and one named owner runs the whole factory.'},
+
+{id:'patterns', group:'Cross-cutting', tab:'Interaction patterns', name:'Three interaction patterns',
+ sum:'How the architecture serves the three ways people work: I know nothing, tell me more, and find me more like this. All three run through the Knowledge Factory, so access rules hold whichever one you are doing.',
+ cols:['Start','Gather','Ground'],
+ nodes:[
+  {id:'stoa', name:'STOA', role:'breaks the question down', r:0,c:0,s:'des'},
+  {id:'mirror', name:'MIRROR', role:'have we worked this before?', r:0,c:1,s:'des'},
+  {id:'pythia', name:'PYTHIA', role:'what you should see before you ask', r:1,c:1,s:'des'},
+  {id:'search', name:'Portfolio search', role:'TESSERA, the Stacks and the Atheneum', r:0,c:2,s:'plan'},
+  {id:'walk', name:'TESSERA', role:'walks out to related people, places and events', r:2,c:0,s:'plan'},
+  {id:'domain', name:'Records, Geospatial, Collaboration', role:'what is known and what colleagues said', r:2,c:1,s:'des'},
+  {id:'prov', name:'MOIRAI', role:'evidence behind every added detail', r:2,c:2,s:'des'},
+  {id:'entsim', name:'Entity Similarity', role:'people, places, organizations, things', r:3,c:0,s:'plan'},
+  {id:'geo', name:'Geospatial and MIRROR', role:'existing similarity for places and requirements', r:3,c:1,s:'des'},
+  {id:'filter', name:'Knowledge Factory', role:'scope, check, record, and learn from every result', r:3,c:2,s:'tbc'}],
+ ins:[
+  {id:'i1', name:'“I know nothing”', sub:'discovery: find out what I can', r:0, key:1, chk:'ICAM identity and task intent'},
+  {id:'i2', name:'“Tell me more”', sub:'go deeper on something already found', r:2, key:1, chk:'Caller must see the starting object'},
+  {id:'i3', name:'“Find me more like this”', sub:'similar people, places, organizations, things', r:3, key:1, chk:'Caller must see the seed'}],
+ outs:[
+  {id:'o1', name:'Starting picture', sub:'sources, prior work and early signals', r:0, chk:'Scoped and recorded'},
+  {id:'o2', name:'Deeper picture', sub:'each added detail with its evidence', r:2, chk:'Provenance attached'},
+  {id:'o3', name:'Similar entities', sub:'each with its reasons and confidence', r:3, key:1, chk:'Only what the caller may see'}],
+ edges:[['i1','stoa',1],['stoa','mirror',1],['stoa','pythia',1],['mirror','search',1],['pythia','search',1],['search','o1',1],['i2','walk',2],['walk','domain',2],['domain','prov',2],['prov','o2',2],['i3','entsim',3],['entsim','geo',3],['geo','filter',3],['filter','o3',3]],
+ steps:['“I know nothing”: STOA breaks the question down, MIRROR checks whether we have worked something like it before, PYTHIA surfaces what to see before asking, and portfolio search supplies the starting material.',
+  '“Tell me more”: TESSERA walks out from the entity to related people, places and events; Records, Geospatial and Collaboration add what is known and said; MOIRAI attaches the evidence to each detail.',
+  '“Find me more like this”: the proposed Entity Similarity service scores alike entities, drawing on Geospatial for places, and every result passes the Knowledge Factory. Today this is the gap: similarity exists only for requirements (MIRROR) and places (Geospatial).'],
+ rule:'All three patterns go through the same Knowledge Factory. Similarity across documents and entities is the open gap, and Entity Similarity is the proposed close.'}
+];
+
+/* ---------------- renderer helpers ---------------- */
+const NS='http://www.w3.org/2000/svg';
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function wrap(text,max){const w=String(text).split(' ');const out=[];let cur='';for(const x of w){if(!cur){cur=x}else if((cur+' '+x).length<=max){cur+=' '+x}else{out.push(cur);cur=x}}if(cur)out.push(cur);return out}
+
+function draw(p){
+  const W=1320, LW=200, G=52, PAD=20, CG=52, HDR=44, TOP=8;
+  const FX=LW+G, FW=W-2*(LW+G), EX=FX+FW+G;
+  const n=p.cols.length;
+  const colW=(FW-2*PAD-(n-1)*CG)/n;
+  const nameMax=Math.floor((colW-24)/8.2), roleMax=Math.floor((colW-24)/6.5);
+  const pnMax=Math.floor((LW-34)/7.6), psMax=Math.floor((LW-34)/6.3);
+  p.nodes.forEach(d=>{d.nl=wrap(d.name,nameMax); d.rl=wrap(d.role,roleMax)});
+  p.ins.forEach(d=>{d.nl=wrap(d.name,pnMax); d.rl=wrap(d.sub,psMax)});
+  p.outs.forEach(d=>{d.nl=wrap(d.name,pnMax); d.rl=wrap(d.sub,psMax)});
+  const all=[...p.nodes,...p.ins,...p.outs];
+  const hNode=d=>18+d.nl.length*17+d.rl.length*15+8;
+  const NH=Math.max(...all.map(hNode));
+  const RH=NH+26;
+  const rows=Math.max(...all.map(d=>d.r))+1;
+  const hasLoop=p.edges.some(e=>e[3]==='loop');
+  const colX=c=>FX+PAD+c*(colW+CG);
+  const rowY=r=>TOP+HDR+r*RH;
+  const gridBottom=rowY(rows-1)+NH;
+  const loopY=gridBottom+22;
+  const frameH=(hasLoop?loopY+16:gridBottom+PAD)-TOP;
+  const H=TOP+frameH+10;
+  const el={};
+  p.nodes.forEach(d=>{el[d.id]={...d,kind:'node',x:colX(d.c),y:rowY(d.r),w:colW,h:NH}});
+  p.ins.forEach(d=>{el[d.id]={...d,kind:'in',c:-1,x:0,y:rowY(d.r),w:LW,h:NH}});
+  p.outs.forEach(d=>{el[d.id]={...d,kind:'out',c:n,x:EX,y:rowY(d.r),w:LW,h:NH}});
+  const gapX=c=>{const left=c<0?LW:colX(c)+colW; const right=(c+1>=n)?EX:colX(c+1); return (left+right)/2};
+
+  const E=p.edges.map(([a,b,step,kind])=>{const s=el[a],t=el[b]; let type; if(kind==='loop')type='loop'; else if(t.c>s.c)type='h'; else type='v'; return {s,t,step,type}});
+  const outs={},ins={};
+  E.filter(e=>e.type==='h').forEach(e=>{(outs[e.s.id]=outs[e.s.id]||[]).push(e);(ins[e.t.id]=ins[e.t.id]||[]).push(e)});
+  const cy=d=>d.y+d.h/2;
+  Object.values(outs).forEach(list=>{list.sort((a,b)=>cy(a.t)-cy(b.t)); list.forEach((e,i)=>{e.sy=e.s.y+e.s.h*(i+1)/(list.length+1)})});
+  Object.values(ins).forEach(list=>{list.sort((a,b)=>cy(a.s)-cy(b.s)); list.forEach((e,i)=>{e.ty=e.t.y+e.t.h*(i+1)/(list.length+1)})});
+  const gaps={};
+  E.filter(e=>e.type==='h').forEach(e=>{e.gk=e.s.c; (gaps[e.gk]=gaps[e.gk]||[]).push(e)});
+  Object.values(gaps).forEach(list=>{const moving=list.filter(e=>Math.abs(e.sy-e.ty)>1); moving.sort((a,b)=>(a.sy+a.ty)-(b.sy+b.ty)); const k=moving.length; moving.forEach((e,i)=>{e.off=k>1?(-6+12*i/(k-1)):0}); list.forEach(e=>{if(e.off===undefined)e.off=0})});
+
+  let s=`<svg xmlns="${NS}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(p.name)}: services, data flow, ingress and egress points">`;
+  s+=`<defs><marker id="ah-${p.id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="s-arrow"/></marker></defs>`;
+  s+=`<rect class="s-frame" x="${FX}" y="${TOP}" width="${FW}" height="${frameH}" rx="12"/>`;
+  p.cols.forEach((name,c)=>{s+=`<rect class="s-col" x="${colX(c)-8}" y="${TOP+10}" width="${colW+16}" height="${frameH-20}" rx="8"/>`; s+=`<text class="s-head" x="${colX(c)+colW/2}" y="${TOP+31}" text-anchor="middle">${esc(name)}</text>`});
+  s+=`<text class="s-lane" x="${LW/2}" y="${TOP+31}" text-anchor="middle" style="fill:var(--in)">Ingress</text>`;
+  s+=`<text class="s-lane" x="${EX+LW/2}" y="${TOP+31}" text-anchor="middle" style="fill:var(--out)">Egress</text>`;
+
+  const textBlock=(d,x,nameCls,roleCls)=>{let t='';let y=d.y+22;d.nl.forEach(l=>{t+=`<text class="${nameCls}" x="${x}" y="${y}">${esc(l)}</text>`;y+=17});y+=1;d.rl.forEach(l=>{t+=`<text class="${roleCls}" x="${x}" y="${y}">${esc(l)}</text>`;y+=15});return t};
+  Object.values(el).forEach(d=>{
+    if(d.kind==='node'){
+      s+=`<g><rect class="s-node${d.s==='run'?'':' ns'}" x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" rx="9"/>`;
+      s+=`<circle class="s-st-${d.s}" cx="${d.x+d.w-12}" cy="${d.y+12}" r="4.5"><title>${ST[d.s]}</title></circle>`;
+      s+=textBlock(d,d.x+12,'s-name','s-role')+`</g>`;
+    } else {
+      const k=d.key?' k':''; const cls=d.kind==='in'?'s-in':'s-out';
+      const x=d.x,y=d.y,w=d.w,h=d.h,tip=14;
+      s+=`<g><path class="${cls}${k}" d="M${x+6} ${y}H${x+w-tip}L${x+w} ${y+h/2}L${x+w-tip} ${y+h}H${x+6}Q${x} ${y+h} ${x} ${y+h-6}V${y+6}Q${x} ${y} ${x+6} ${y}Z"/>`;
+      s+=textBlock(d,x+12,'s-pname','s-psub')+`</g>`;
+    }
+  });
+
+  const badges=[]; const seen=new Set();
+  const addBadge=(x,y,n,key)=>{if(key&&seen.has(key))return; if(key)seen.add(key); badges.push([x,y,n])};
+  E.forEach(e=>{
+    const {s:a,t:b}=e;
+    if(e.type==='h'){
+      const sx=a.x+a.w, tx=b.x; const gx=gapX(a.c)+e.off;
+      const d=Math.abs(e.sy-e.ty)<1?`M${sx} ${e.sy}H${tx-1}`:`M${sx} ${e.sy}H${gx}V${e.ty}H${tx-1}`;
+      s+=`<path class="s-edge" d="${d}" marker-end="url(#ah-${p.id})"/>`;
+      addBadge(sx+12,e.sy,e.step,a.id+'>'+e.step);
+    } else if(e.type==='v'){
+      const down=b.y>a.y; const x=a.x+a.w/2+(down?-14:14);
+      const y1=down?a.y+a.h:a.y, y2=down?b.y-1:b.y+b.h+1;
+      s+=`<path class="s-edge" d="M${x} ${y1}V${y2}" marker-end="url(#ah-${p.id})"/>`;
+      addBadge(x+(down?-12:12),(y2-y1)>40?(down?y2-12:y2+12):(y1+y2)/2,e.step,null);
+    } else {
+      const x1=a.x+a.w/2, x2=b.x+b.w/2;
+      s+=`<path class="s-edge loop" d="M${x1} ${a.y+a.h}V${loopY}H${x2}V${b.y+b.h+1}" marker-end="url(#ah-${p.id})"/>`;
+      addBadge((x1+x2)/2,loopY,e.step,null);
+    }
+  });
+  badges.forEach(([x,y,n])=>{s+=`<circle class="s-badge" cx="${x}" cy="${y}" r="8.5"/><text class="s-bnum" x="${x}" y="${y+3.6}" text-anchor="middle">${n}</text>`});
+  s+='</svg>';
+  return s;
+}
+
+/* ---------------- level 1 and 2: architecture ---------------- */
+const fromFlow=id=>P.find(p=>p.id===id).nodes.map(n=>[n.name,n.s]);
+const IT={
+  imax:{name:'IMAX', role:'all things data', s:'tbc', svc:[]},
+  endgame:{name:'Endgame', role:'all things people', s:'tbc', svc:[]},
+  intellect:{name:'Intellect', role:'BI, metrics and performance', s:'tbc', svc:[]},
+  donovan:{name:'Donovan', role:'chat, agent registry and inbox', s:'run', svc:[['Unified chat','run'],['Agent registry','tbc'],['Inbox','plan']]},
+  trenchcoat:{name:'Trenchcoat', role:'our design system and shared trust Web Components', s:'tbc', svc:[['Design system','tbc'],['<tc-annotator>','plan'],['ATHENA trust UI','plan']]},
+  gwp:{name:'API and MCP gateway', role:'Tyk plus the MCP registry', s:'run', flow:'gateway', svc:[['Tyk gateway','run'],['MCP registry','run'],['Data access guidance','plan'],['TERMINUS','des']]},
+  broker:{name:'Credential Broker', role:'scoped, short-lived handles', s:'plan', flow:'gateway', svc:[['BROKER','des']]},
+  openfga:{name:'OpenFGA', role:'relationships, sharing, scopes', s:'plan', flow:'gateway', svc:[]},
+  cerbos:{name:'Cerbos', role:'policy decisions, delegated access', s:'tbc', flow:'gateway', svc:[]},
+  lumbra:{name:'Agent Orchestration', role:'built on Lumbra: Nebula and Astrolabe', s:'run', flow:'lumbra', svc:[['Nebula','run'],['Astrolabe','run']]},
+  substrate:{name:'Agent Substrate', role:'agent state and pre-warmed workers', s:'plan', flow:'lumbra', svc:[]},
+  workspace:{name:'Agent workspace', role:'shared filesystem, one directory per session', s:'plan', svc:[]},
+  aias:{name:'Agent Controls', role:'limits and vetted tools for agents', s:'des', flow:'aias'},
+  prov:{name:'Provenance and Custody', role:'signed record, memory custody', s:'des', flow:'provenance'},
+  trustp:{name:'Trust Calibration', role:'reliance and outcomes', s:'des', flow:'trust'},
+  integ:{name:'Inference Integrity', role:'screening and verification', s:'des', flow:'integrity'},
+  gov:{name:'Policy and Oversight', role:'access, policy, spend, conduct', s:'des', flow:'governance'},
+  opr:{name:'Operational Research', role:'research orchestration, prior work', s:'des', flow:'opresearch'},
+  iw:{name:'Indications and Warning', role:'anomalies, weak signals, warning', s:'des', flow:'warning'},
+  td:{name:'Tasking and Dissemination', role:'collection gaps, consumer packages', s:'des', flow:'tasking'},
+  lps:{name:'Content Processing', role:'language processing and media checks', s:'des', flow:'lps'},
+  gsp:{name:'Geospatial', role:'geospatial canonical world model', s:'des', flow:'gsp'},
+  records:{name:'Records', role:'law firm records and matters', s:'des', flow:'records'},
+  collab:{name:'Collaboration', role:'Collaboration Facade + Self-Hosted Hypothesis (h)', s:'des', flow:'collab'},
+  cots:{name:'COTS stack', role:'Flowable, Tiptap', s:'tbc', svc:[['Flowable','tbc'],['Tiptap','tbc']]},
+  hrde:{name:'HRDE Viewing Services', role:'viewing services', s:'tbc', svc:[]},
+  gvisor:{name:'gVisor', role:'sandboxed runtime for agent code', s:'plan', flow:'lumbra', svc:[]},
+  platforma:{name:'Platforma', role:'Kubernetes IDP, self-hosted', s:'run', svc:[]},
+  tessera:{name:'TESSERA', role:'knowledge substrate', s:'plan', flow:'knowledge', svc:[['MNEMOSYNE partition','plan'],['Entity Similarity','plan']]},
+  stacks:{name:'The Stacks', role:'collected content, on Elastic', s:'run', flow:'knowledge', svc:[]},
+  atheneum:{name:'The Atheneum', role:'content the org creates, on Elastic', s:'plan', flow:'knowledge', svc:[]},
+  refdata:{name:'Reference data', role:'shared vocabularies and terms', s:'run', flow:'knowledge', svc:[]},
+  skills:{name:'Skills library', role:'how we do the work, versioned', s:'plan', flow:'factory', svc:[]},
+  curation:{name:'Curation', role:'Knowledge Factory improve loop', s:'plan', flow:'factory', svc:[['Knowledge flags','plan'],['Curator agent','plan']]}
+};
+Object.values(IT).forEach(d=>{if(!d.svc)d.svc=fromFlow(d.flow)});
+const LAYERS=[
+  {id:'exp', name:'Experience', sub:'applications, chat and the design system', rows:[{items:['imax','endgame','donovan','intellect','trenchcoat']}]},
+  {id:'api', name:'Gateway and Identity', sub:'one front door, one decision layer', rows:[{items:['gwp','broker','openfga','cerbos']}]},
+  {id:'si', name:'SI orchestration and assurance', sub:'Agent Orchestration runs agents; the assurance platforms govern them', rows:[{label:'Runtime', items:['lumbra','substrate','workspace']},{label:'Assurance', items:['aias','prov','trustp','integ','gov']}]},
+  {id:'cap', name:'Capability platforms', sub:'products, headless-first', rows:[{label:'Mission', items:['opr','iw','td']},{label:'Domain', items:['lps','gsp','records','collab']},{label:'Shared', items:['cots','hrde','gvisor','platforma']}]},
+  {id:'know', name:'Knowledge and content', sub:'what every platform reads and writes', rows:[{items:['tessera','stacks','atheneum','refdata','skills','curation']}]}
+];
+const LFLOW=['requests','SI requests and tool calls','agents call platform tools through MCP','read and write knowledge and content'];
+const ENT=[
+  {id:'emcp', name:'Enterprise MCP gateway', role:'coordinates with ours; separate jobs', at:'layer:api'},
+  {id:'icam', name:'Enterprise ICAM', role:'STS and access decisions; on-behalf-of tokens', at:'layer:api'},
+  {id:'egen', name:'Enterprise general architecture', role:'shared enterprise services', at:'layer:cap', tbc:1},
+  {id:'nitro', name:'Nitro', role:'centralized CI/CD; builds and deploys', at:'platforma'},
+  {id:'elastic', name:'Elastic', role:'search and storage under the Stacks and the Atheneum', at:'layer:know'}
+];
+
+function drawArch(mode){
+  const W=1320, MW=1060, EX=1096, EW=W-EX, PAD=16, TT=50, RG=14, LG=58, IG=14;
+  const svcMode=mode==='services';
+  let y=0, s='', items='', lay={}, pos={};
+  LAYERS.forEach(L=>{
+    const hasLab=L.rows.some(r=>r.label), LABW=hasLab?86:0;
+    const avail=MW-2*PAD-LABW; const y0=y; let cy=y+TT; let rowsSvg='';
+    L.rows.forEach(R=>{
+      const k=R.items.length, iw=(avail-(k-1)*IG)/k;
+      const built=R.items.map(id=>{
+        const d=IT[id]; const nameL=wrap(d.name,Math.floor((iw-40)/8.1));
+        let h=14+nameL.length*18, body='';
+        const head=nameL.map((l,i)=>`<text class="a-name" x="12" y="${26+i*18}">${esc(l)}</text>`).join('');
+        let by=14+nameL.length*18+6;
+        if(svcMode && d.svc.length){
+          const cols=iw>=280?2:1, cw=(iw-24-(cols-1)*8)/cols, maxc=Math.floor((cw-26)/6.3);
+          let ry=by;
+          for(let i=0;i<d.svc.length;i+=cols){
+            const row=d.svc.slice(i,i+cols).map(c=>({c,l:wrap(c[0],maxc)}));
+            const rh=Math.max(...row.map(o=>8+o.l.length*14));
+            row.forEach((o,j)=>{const cx=12+j*(cw+8); body+=`<rect class="a-chip${o.c[1]==='run'?'':' ns'}" x="${cx}" y="${ry}" width="${cw}" height="${rh}" rx="5"/><circle class="s-st-${o.c[1]}" cx="${cx+10}" cy="${ry+12}" r="3.5"><title>${ST[o.c[1]]}</title></circle>`+o.l.map((l,li)=>`<text class="a-ctext" x="${cx+20}" y="${ry+16+li*14}">${esc(l)}</text>`).join('')});
+            ry+=rh+6;
+          }
+          h=ry+8;
+        } else {
+          const rl=wrap(svcMode&&!d.svc.length?(d.role+(d.flow?'':' · no services defined yet')):d.role,Math.floor((iw-24)/6.5));
+          body=rl.map((l,i)=>`<text class="a-role" x="12" y="${by+12+i*15}">${esc(l)}</text>`).join('');
+          h=by+12+(rl.length-1)*15+14;
+          if(!svcMode && d.flow){ body+=`<text class="a-open" x="12" y="${h+4}">VIEW FLOW →</text>`; h+=14; }
+        }
+        return {id,d,head,body,h};
+      });
+      const rh=Math.max(...built.map(b=>b.h), svcMode?60:72);
+      if(R.label) rowsSvg+=`<text class="a-rowlab" x="${PAD}" y="${cy+22}">${esc(R.label)}</text>`;
+      built.forEach((b,i)=>{
+        const x=PAD+LABW+i*(iw+IG); pos[b.id]={x,y:cy,w:iw,h:rh};
+        const link=b.d.flow?` link" tabindex="0" role="link" data-flow="${b.d.flow}" aria-label="${esc(b.d.name)}: open its platform flow`:'';
+        items+=`<g class="a-item${b.d.s==='run'?'':' ns'}${link}" transform="translate(${x} ${cy})"><rect class="a-box" width="${iw}" height="${rh}" rx="9"/><circle class="s-st-${b.d.s}" cx="${iw-13}" cy="13" r="4.5"><title>${ST[b.d.s]}</title></circle>${b.head}${b.body}</g>`;
+      });
+      cy+=rh+RG;
+    });
+    const lh=cy-RG+PAD-y0; lay[L.id]={y:y0,h:lh};
+    s+=`<rect class="a-layer" x="0" y="${y0}" width="${MW}" height="${lh}" rx="12"/><text class="a-ltitle" x="${PAD}" y="${y0+28}">${esc(L.name)}</text><text class="a-lsub" x="${PAD+L.name.length*8.6+14}" y="${y0+28}">${esc(L.sub)}</text>`+rowsSvg;
+    y+=lh+LG;
+  });
+  const H=y-LG+12;
+  let fl='';
+  LAYERS.slice(0,-1).forEach((L,i)=>{const a=lay[L.id], b=lay[LAYERS[i+1].id]; const y1=a.y+a.h, y2=b.y; fl+=`<path class="a-flow" d="M48 ${y1}V${y2-2}" marker-end="url(#ah-arch)"/><text class="a-flowt" x="62" y="${(y1+y2)/2+4}">${esc(LFLOW[i])}</text>`});
+  const ey0=lay.api.y, ey1=lay.know.y+lay.know.h; let es=`<rect class="a-entc" x="${EX}" y="${ey0}" width="${EW}" height="${ey1-ey0}" rx="12"/><text class="a-ltitle" x="${EX+14}" y="${ey0+28}">Enterprise</text><text class="a-lsub" x="${EX+14}" y="${ey0+46}">general support</text>`;
+  let last=ey0+58, conns='';
+  ENT.forEach(e=>{
+    let ty, src;
+    if(e.at.startsWith('layer:')){const L=lay[e.at.slice(6)]; ty=L.y+L.h/2; src={x:MW}} else {const p=pos[e.at]; ty=p.y+p.h/2; src={x:p.x+p.w}}
+    const rl=wrap(e.role,Math.floor((EW-40)/6.5)); const nl=wrap(e.name,Math.floor((EW-44)/8.1)); const h=22+nl.length*18+rl.length*15+4;
+    let top=Math.max(ty-h/2,last+10); last=top+h;
+    es+=`<rect class="a-ent${e.tbc?' tbc':''}" x="${EX+12}" y="${top}" width="${EW-24}" height="${h}" rx="9"/>`+nl.map((l,i)=>`<text class="a-name" x="${EX+24}" y="${top+24+i*18}">${esc(l)}</text>`).join('')+rl.map((l,i)=>`<text class="a-role" x="${EX+24}" y="${top+24+nl.length*18+i*15}">${esc(l)}</text>`).join('');
+    const cyy=top+h/2;
+    conns+=`<path class="a-conn" d="M${src.x} ${cyy<ty-1||cyy>ty+1?ty:cyy}H${(src.x+EX+12)/2}V${cyy}H${EX+12}"/>`;
+  });
+  return `<svg xmlns="${NS}" viewBox="0 0 ${W} ${H}" role="img" aria-label="MACH1 architecture, ${svcMode?'every service by platform and layer':'layers and platforms'}"><defs><marker id="ah-arch" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="s-arrow"/></marker></defs>${s}${fl}${conns}${es}${items}</svg>`;
+}
+
+/* ---------------- level 0: layers ---------------- */
+function drawLayers(){
+  const W=1320, LX=0, LW=1060, LAB=330, PX=LAB+10, PW=LW-PX-12, EX=1096, EW=W-EX, PH=34, PG=10, RGAP=10, BG=26;
+  const pw=t=>t.length*7.25+30;
+  let y=0, s='', pills='';
+  const bands=[];
+  LAYERS.forEach(L=>{
+    const y0=y; let cy=y+20;
+    L.rows.forEach(R=>{
+      let x=PX; const lab=R.label;
+      if(lab){pills+=`<text class="z-rl" x="${PX}" y="${cy+PH/2+4}">${esc(lab)}</text>`; x=PX+86}
+      const startX=x;
+      R.items.forEach(id=>{const d=IT[id], w=pw(d.name); if(x+w>PX+PW){x=startX; cy+=PH+PG}
+        const link=d.flow?` link" tabindex="0" role="link" data-flow="${d.flow}" aria-label="${esc(d.name)}: open its platform flow`:'';
+        pills+=`<g class="z-pill${link}" transform="translate(${x} ${cy})"><rect width="${w}" height="${PH}" rx="17"/><text x="${w/2}" y="${PH/2+5}" text-anchor="middle">${esc(d.name)}</text></g>`; x+=w+PG});
+      cy+=PH+RGAP;
+    });
+    const h=Math.max(cy-RGAP+20-y0, 84);
+    bands.push({y:y0,h});
+    const sub=wrap(L.sub, 30);
+    s+=`<rect class="z-band" x="${LX}" y="${y0}" width="${LW}" height="${h}" rx="12"/><text class="z-name" x="22" y="${y0+h/2-(sub.length-1)*8-2}">${esc(L.name)}</text>`+sub.map((l,i)=>`<text class="z-sub" x="22" y="${y0+h/2+18-(sub.length-1)*8+i*16}">${esc(l)}</text>`).join('');
+    y+=h+BG;
+  });
+  const H=y-BG+4;
+  let ar='';
+  bands.slice(0,-1).forEach((b)=>{const y1=b.y+b.h, yc=y1+BG/2; ar+=`<path class="z-arrow" d="M${LW/2-9} ${yc-5}L${LW/2+9} ${yc-5}L${LW/2} ${yc+6}Z"/>`});
+  const ey0=bands[1].y, ey1=bands[bands.length-1].y+bands[bands.length-1].h;
+  let es=`<rect class="z-ent" x="${EX}" y="${ey0}" width="${EW}" height="${ey1-ey0}" rx="12"/><text class="z-name" x="${EX+18}" y="${ey0+34}">Enterprise</text><text class="z-sub" x="${EX+18}" y="${ey0+54}">general support we connect to</text>`;
+  const gap=(ey1-ey0-80-ENT.length*PH)/(ENT.length+1);
+  ENT.forEach((e,i)=>{const yy=ey0+70+gap*(i+1)+i*PH, w=EW-36; es+=`<g class="z-pill" transform="translate(${EX+18} ${yy})"><rect width="${w}" height="${PH}" rx="17"/><text x="${w/2}" y="${PH/2+5}" text-anchor="middle">${esc((n=>n.charAt(0).toUpperCase()+n.slice(1))(e.name.replace(/^Enterprise /,'')))}</text></g>`});
+  return `<svg xmlns="${NS}" viewBox="0 0 ${W} ${H}" role="img" aria-label="MACH1 at a glance: five layers and their platforms, with the enterprise alongside">${s}${ar}${es}${pills}</svg>`;
+}
+
+/* ---------------- NEW VIEW: TOPOLOGY (9 CLUSTERS & DEEP MODULES) ---------------- */
+function drawTopologySVG(){
+  return `<svg xmlns="${NS}" viewBox="0 0 1320 530" role="img" aria-label="AWS Multi-Account, Transit Gateway and Istio mTLS topology across 9 backend clusters">
+    <defs><marker id="ah-topo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="s-arrow"/></marker></defs>
+    <!-- Enterprise ICAM -->
+    <rect x="410" y="10" width="500" height="58" rx="10" fill="var(--surface)" stroke="var(--run)" stroke-width="1.5"/>
+    <text x="660" y="33" text-anchor="middle" class="s-name">Enterprise ICAM (IdP / STS + MFA)</text>
+    <text x="660" y="52" text-anchor="middle" class="s-role">Thin RFC 9068 JWT + RFC 8693 On-Behalf-Of Token Exchange</text>
+    <path class="s-edge" d="M660 68V94" marker-end="url(#ah-topo)"/>
+
+    <!-- Cluster 1: Edge Hub -->
+    <rect x="240" y="96" width="840" height="72" rx="10" fill="var(--surface)" stroke="var(--in)" stroke-width="2"/>
+    <text x="660" y="119" text-anchor="middle" class="s-name">Cluster 1 · Gateway &amp; Identity (Edge Hub Account · 3 Split Workloads)</text>
+    <text x="660" y="138" text-anchor="middle" class="s-role">Tyk Gateway (Ingress) · Mission AuthZ (Cerbos + OpenFGA) · BROKER (Isolated Vault IAM)</text>
+    <text x="660" y="156" text-anchor="middle" class="a-lsub">Ingress AuthZ stays local inside Cluster 1 — zero TGW hop on policy check</text>
+    <path class="s-edge" d="M660 168V194" marker-end="url(#ah-topo)"/>
+
+    <!-- TGW + Istio mTLS Backbone -->
+    <rect x="20" y="196" width="1280" height="48" rx="9" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="1.5"/>
+    <text x="660" y="217" text-anchor="middle" class="s-name">AWS Transit Gateway (L3 Segmented Route Tables) + Istio mTLS / SPIFFE (L7 Workload Identity)</text>
+    <text x="660" y="234" text-anchor="middle" class="s-role">1 AWS Account + 1 Platforma K8s Cluster per Capability Platform · Shared Root CA · Default-Deny NetworkPolicies</text>
+
+    <!-- Connectors down to 3 Spoke Columns -->
+    <path class="s-edge" d="M235 244V272" marker-end="url(#ah-topo)"/>
+    <path class="s-edge" d="M660 244V272" marker-end="url(#ah-topo)"/>
+    <path class="s-edge" d="M1085 244V272" marker-end="url(#ah-topo)"/>
+
+    <!-- Column 1: Cluster 2 (AI Runtime & THEMIS) -->
+    <rect x="20" y="274" width="430" height="172" rx="10" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.75"/>
+    <text x="36" y="298" class="s-name">Cluster 2 · AI Runtime &amp; Assurance (THEMIS)</text>
+    <text x="36" y="316" class="a-lsub">8 WORKLOADS IN 1 CLUSTER · ZERO-TGW &lt;100MS HOT PATH</text>
+    <text x="36" y="338" class="s-role">• Orchestrator (Lumbra/SAGA/STOA) + gVisor Sandbox Workers</text>
+    <text x="36" y="357" class="s-role">• Safety &amp; Policy Gate (&lt;100ms) + Inference Guardrails</text>
+    <text x="36" y="376" class="s-role">• Ingestion Screening (CPU SCUDO + GPU EIDOLON)</text>
+    <text x="36" y="395" class="s-role">• Provenance &amp; Memory (MOIRAI/CODEX/LOGOS) + Calibration</text>
+    <text x="36" y="424" class="a-lsub" style="fill:var(--out)">Node Pools: Standard · gVisor RuntimeClass · GPU / ML</text>
+
+    <!-- Column 2: Clusters 3 & 4 -->
+    <rect x="470" y="274" width="380" height="80" rx="10" fill="var(--surface)" stroke="var(--line-2)" stroke-width="1.5"/>
+    <text x="486" y="297" class="s-name">Cluster 3 · Mission Intelligence (Year 2–3)</text>
+    <text x="486" y="316" class="s-role">2 Split Workloads: Institutional Intel (CPU) +</text>
+    <text x="486" y="334" class="s-role">Indications &amp; Warning (Shadow-Gated GPU ML)</text>
+
+    <rect x="470" y="366" width="380" height="80" rx="10" fill="var(--surface)" stroke="var(--run)" stroke-width="1.5"/>
+    <text x="486" y="389" class="s-name">Cluster 4 · Tasking &amp; Dissemination</text>
+    <text x="486" y="408" class="s-role">1 Consolidated Workload (DIKE · IRIS · PROTEUS)</text>
+    <text x="486" y="426" class="a-lsub">Dedicated compliance &amp; release boundary with room to grow</text>
+
+    <!-- Column 3: Clusters 5-9 -->
+    <rect x="870" y="274" width="430" height="172" rx="10" fill="var(--surface)" stroke="var(--line-2)" stroke-width="1.5"/>
+    <text x="886" y="298" class="s-name">Clusters 5–9 · Domains &amp; Knowledge (8 Workloads)</text>
+    <text x="886" y="320" class="s-role">• C5 Content Processing: Worklist API + Batch OCR/MT (Split)</text>
+    <text x="886" y="339" class="s-role">• C6 Geospatial: PostGIS Ingest + Martin Tile Server (Split)</text>
+    <text x="886" y="358" class="s-role">• C7 Records: Consolidated Deep Module (RDS + S3)</text>
+    <text x="886" y="377" class="s-role">• C8 Collaboration: Facade + Istio-Locked Hypothesis (h) (Split)</text>
+    <text x="886" y="396" class="s-role">• C9 Knowledge &amp; Context: Facade + TESSERA + Elastic Peering</text>
+    <text x="886" y="424" class="a-lsub" style="fill:var(--run)">Each account owns dedicated RDS / PostGIS / S3 stores</text>
+
+    <!-- Shared Services Footer -->
+    <rect x="20" y="464" width="1280" height="52" rx="9" fill="var(--band)" stroke="var(--line-2)" stroke-dasharray="6 5"/>
+    <text x="660" y="486" text-anchor="middle" class="s-name">Shared Services &amp; Egress Account</text>
+    <text x="660" y="504" text-anchor="middle" class="s-role">Amazon MSK / Kafka (Signed MOIRAI Bus) · HashiCorp Vault PKI · Enterprise Elastic Peering · Egress Inspection (Models &amp; RFC 3161 TSA)</text>
+  </svg>`;
+}
+
+let topoFilter='all';
+function showTopology(){
+  setView('topology');
+  const filtered = CLUSTERS.filter(c=>{
+    if(topoFilter==='split') return c.split;
+    if(topoFilter==='deep') return !c.split;
+    if(topoFilter==='special') return c.special;
+    return true;
+  });
+  const btns=[
+    ['all','All 9 Clusters'],
+    ['split','Day-1 Split Clusters (6)'],
+    ['deep','Consolidated Clusters (3)'],
+    ['special','GPU / gVisor Nodes (2)']
+  ];
+  panel.innerHTML=`<section class="panel">
+    <div class="phead">
+      <div>
+        <p class="eyebrow">Topology · AWS Multi-Account + Platforma EKS + Istio mTLS</p>
+        <h2>9 Backend Clusters · 22 Deployable Workloads</h2>
+        <p class="sum">One AWS account and one Platforma Kubernetes cluster per capability platform, connected via AWS Transit Gateway and authenticated with Istio mTLS (SPIFFE). Deep modules keep synchronous hot paths fast; Day-1 splits fire only where security blast radius, gVisor, GPU hardware, batch OOMs, or un-forked third-party software demand isolation.</p>
+      </div>
+      <div class="counts">
+        <div class="count"><b>9</b><span>Backend Clusters</span></div>
+        <div class="count in"><b>22</b><span>Workloads</span></div>
+        <div class="count out"><b>6</b><span>Day-1 Splits</span></div>
+        <div class="count run"><b>3</b><span>Consolidated</span></div>
+      </div>
+    </div>
+
+    <div class="diagram">${drawTopologySVG()}</div>
+    <p class="scrollhint">Scroll the topology diagram sideways on narrower screens.</p>
+
+    <div class="topo-filters" role="group" aria-label="Filter capability clusters">
+      ${btns.map(([id,lbl])=>`<button type="button" class="tab" data-tfilter="${id}" aria-selected="${topoFilter===id?'true':'false'}">${esc(lbl)}</button>`).join('')}
+    </div>
+
+    <div class="topo-grid">
+      ${filtered.map(c=>`
+        <article class="tcard">
+          <div class="tcard-top">
+            <span class="fp-pill">AWS Acct + K8s · Cluster ${c.num}</span>
+            <span class="fp-pill ${c.split?'split':'deep'}">${c.split?`Day-1 Split · ${c.workloads.length}`:'Consolidated · 1'}</span>
+          </div>
+          <h3>${esc(c.name)}</h3>
+          <div class="tcard-wl">
+            ${c.workloads.map(w=>`<span class="${w.kind==='gpu'?'gpu':(w.kind==='gvisor'?'gvisor':'')}">${esc(w.name)}</span>`).join('')}
+          </div>
+          <div class="tcard-meta">
+            <div><strong>Node pools:</strong> ${esc(c.pools)}</div>
+            <div><strong>Istio AuthorizationPolicy:</strong> ${esc(c.istio)}</div>
+            <div><strong>Boundary rationale:</strong> ${esc(c.why)}</div>
+          </div>
+          <div class="tcard-foot">
+            <span class="fp-pill mtls">Istio mTLS (SPIFFE)</span>
+            <button type="button" class="tcard-go" data-open-flow="${c.flow}">View Flow →</button>
+          </div>
+        </article>
+      `).join('')}
+    </div>
+
+    <div class="cols" style="margin-top:34px">
+      <div>
+        <h3 class="sh"><i style="background:var(--out)"></i>Why we split these 6 clusters on Day 1</h3>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Cluster</th><th>Split Workloads</th><th>Hard Extraction Trigger</th></tr></thead>
+            <tbody>
+              <tr><td>C1 · Edge Hub</td><td>Tyk · Mission AuthZ · BROKER</td><td>Isolates Vault credential-minting IAM keys from ingress gateway &amp; policy engine.</td></tr>
+              <tr><td>C2 · AI Runtime &amp; THEMIS</td><td>Orchestrator · gVisor · Sync Gates · CPU/GPU Screening · MOIRAI · Calibration</td><td>Zero-TGW-hop &lt;100ms hot path while isolating untrusted code (gVisor) and GPU forensics (EIDOLON).</td></tr>
+              <tr><td>C3 · Mission Intel</td><td>Institutional Intel · Indications &amp; Warning</td><td>Separates CPU historical matching from shadow-gated GPU anomaly models.</td></tr>
+              <tr><td>C5 · Content Processing</td><td>Worklist API · Batch OCR/MT Workers</td><td>Prevents heavy OCR/media OOM spikes from crashing interactive linguist APIs.</td></tr>
+              <tr><td>C6 · Geospatial</td><td>PostGIS Ingest · Martin Tile Server</td><td>Polyglot read/write isolation between heavy ETL conflation and stateless tile serving.</td></tr>
+              <tr><td>C8 · Collaboration</td><td>Collaboration Facade · Hypothesis (h)</td><td>Keeps upstream Hypothesis (h) un-forked and Istio-locked with ≤10m grantTokens and no public groups.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <h3 class="sh"><i style="background:var(--run)"></i>Why we keep deep modules consolidated elsewhere</h3>
+        <div class="tbl">
+          <table>
+            <thead><tr><th>Cluster / Unit</th><th>Kept Unified</th><th>Why Consolidation Wins</th></tr></thead>
+            <tbody>
+              <tr><td>C2 · Safety &amp; Policy Gate</td><td>AEGIS + NOMOS + SENTINEL-CAP</td><td>In-process calls avoid 6–8 Envoy hops, making the fail-closed &lt;100ms P99 SLA achievable.</td></tr>
+              <tr><td>C2 · Provenance &amp; Memory</td><td>MOIRAI + CODEX + LOGOS</td><td>Kafka-buffered writes + query API share one lineage schema without premature CQRS sprawl.</td></tr>
+              <tr><td>C4 · Tasking &amp; Dissem</td><td>DIKE + IRIS + PROTEUS</td><td>Dedicated compliance account with room to split later only if release workflows demand it.</td></tr>
+              <tr><td>C7 · Records</td><td>Records Deep Module</td><td>Standard CRUD + workflow owned by one pod; refactoring inside a module beats migrating live APIs.</td></tr>
+              <tr><td>C9 · Knowledge &amp; Context</td><td>Knowledge Facade</td><td>Hides Elastic-vs-Neo4j routing and Cerbos query-plan translation behind one clean retrieval contract.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="rule">
+      <span class="k">CI &amp; Mesh Guardrails</span>
+      <p>Teams do not need decades of DDD experience to keep deep modules clean—we enforce boundaries mechanically in Nitro CI and Platforma: <strong>Vacuum OpenAPI linting</strong> (naming + OWASP rules on every PR), <strong>Go <code>internal/</code> compiler boundaries</strong> (failing builds on cross-module imports), <strong>schema-per-module</strong> PostgreSQL credentials (blocking cross-module SQL joins), and <strong>Istio mTLS (SPIFFE) <code>AuthorizationPolicy</code></strong> rules locking down BROKER, gVisor, and Hypothesis (h).</p>
+    </div>
+  </section>`;
+}
+
+/* ---------------- scenario (ALL 26 ORIGINAL STEPS, DUAL-TRACK FOR STAKEHOLDERS) ---------------- */
+const LANES=['Experience','Gateway and Identity','Agent Orchestration','Assurance','Mission platforms','Domain and shared platforms','Knowledge and content','Enterprise'];
+const SC=[
+ {ph:'Ask', l:0, where:'Donovan',
+  shortPlain:'Ask about Port Halvard',
+  screen:'Donovan chat prompt',
+  analyst:'The analyst signs into Donovan and asks in plain English what changed at Port Halvard over the past 30 days—asking for foreign-language reports, a map view, and two draft paragraphs for tomorrow’s morning brief.',
+  cluster:'Experience · Donovan',
+  what:'The analyst asks Donovan what changed at Port Halvard in the last 30 days, to include foreign-language reporting, show it on a map, and draft two paragraphs for tomorrow’s brief.',
+  x:'Request with the analyst’s ICAM token', c:'Signed-in SuperApp session'},
+ {ph:'Admit', l:7, where:'Enterprise ICAM · STS',
+  shortPlain:'Confirm analyst identity',
+  auto:1,
+  analyst:'The system verifies who the analyst is and creates a temporary work pass linking the assistant strictly to this analyst’s identity.',
+  cluster:'Enterprise ICAM (STS)',
+  what:'The STS exchanges the analyst’s token for an on-behalf-of token that names both the Donovan agent and the analyst.',
+  x:'On-behalf-of token', c:'Trusted issuer, audience and expiry'},
+ {ph:'Admit', l:1, where:'API and MCP gateway',
+  shortPlain:'Front-door check',
+  auto:1,
+  analyst:'The request passes through the platform’s single front door, which confirms the sign-in is genuine before anything starts.',
+  cluster:'Cluster 1 · Edge Hub (Tyk Gateway)',
+  what:'The gateway authenticates the request and checks the delegation chain before anything runs.',
+  x:'Ingress: the gateway', c:'Token valid and chain intact'},
+ {ph:'Admit', l:3, where:'Policy and Oversight · AEGIS',
+  shortPlain:'Check clearances & conflicts',
+  auto:1,
+  analyst:'The system confirms the analyst’s security clearances for Port Halvard, checks for any conflicts of interest, and opens a time-limited session.',
+  cluster:'Cluster 2 · AI Runtime & THEMIS (Safety Gate)',
+  what:'AEGIS confirms the analyst’s clearance and compartments for this topic, checks for conflicts of interest, and issues a scoped, time-limited session grant.',
+  x:'Session grant', c:'External clearance and conflict registries'},
+ {ph:'Admit', l:1, where:'Cerbos and OpenFGA',
+  shortPlain:'Set read-only permissions',
+  auto:1,
+  analyst:'The system narrows what the assistant is allowed to do for this request: it may read reports, maps, and translations, but cannot change or delete anything.',
+  cluster:'Cluster 1 · Edge Hub (Mission AuthZ)',
+  what:'Cerbos decides what this agent may do for this analyst, asking OpenFGA about relationships: read reporting, maps and translations, and no writes.',
+  x:'Decision, signed to the chain', c:'Authority is the intersection of person and task'},
+ {ph:'Plan', l:2, where:'Agent Orchestration · Nebula',
+  shortPlain:'Start planning the research',
+  auto:1,
+  analyst:'The research assistant accepts the question and prepares a step-by-step plan under the platform’s safety rules.',
+  cluster:'Cluster 2 · AI Runtime & THEMIS (Orchestrator)',
+  what:'Nebula takes the task and starts planning, drawing its controls from THEMIS.',
+  x:'Task request', c:'Runs only under THEMIS controls'},
+ {ph:'Plan', l:3, where:'Agent Controls · SENTINEL-CAP, with PLUTUS',
+  shortPlain:'Set cost & time limits',
+  auto:1,
+  analyst:'Guardrails are locked in before work begins: read-only access, a strict budget limit from the team’s allowance, and a two-hour cutoff.',
+  cluster:'Cluster 2 · AI Runtime & THEMIS (Safety Gate)',
+  what:'Capability bounding sets the envelope: read-only tools, a spend ceiling from the team’s budget, and a two-hour time to live.',
+  x:'Envelope', c:'Fails closed if the envelope is exceeded'},
+ {ph:'Plan', l:3, where:'Agent Controls · SAGA, PROMETHEUS, HECATE',
+  shortPlain:'Load prior context & approved tools',
+  auto:1,
+  analyst:'The assistant pulls in last spring’s Port Halvard assessment for background and selects an approved briefing template and vetted AI model.',
+  cluster:'Cluster 2 · AI Runtime & THEMIS (Orchestrator)',
+  what:'SAGA brings in last spring’s assessment of the port from MNEMOSYNE. PROMETHEUS supplies the governed change-summary prompt, and HECATE routes to a model APORIA has proven on this task type.',
+  x:'Prior context, prompt version, model route', c:'Versions recorded on the chain'},
+ {ph:'Plan', l:4, where:'Operational Research · STOA, MIRROR, ORACLE',
+  shortPlain:'Analyst approves research plan',
+  screen:'Research plan approval card',
+  analyst:'The analyst reviews a three-part research plan, sees a helpful warning that last spring’s ship counts ran high, and clicks Approve before any gathering starts.',
+  cluster:'Cluster 3 · Mission Intel + Cluster 2 · Orchestrator',
+  what:'STOA splits the request into three sub-questions. MIRROR finds last spring’s similar requirement, and ORACLE notes that its vessel counts ran high. The analyst approves the plan.',
+  x:'Decomposition to the analyst', c:'Analyst checkpoint', human:1},
+ {ph:'Gather', l:1, where:'Credential Broker · TERMINUS',
+  shortPlain:'Issue temporary tool passes',
+  auto:1,
+  analyst:'For each data source it needs to check, the assistant receives a separate, short-lived, read-only pass—it never holds the analyst’s full credentials.',
+  cluster:'Cluster 1 · Edge Hub (BROKER + Tyk)',
+  what:'For each tool, the broker issues a scoped, read-only, short-lived handle, and TERMINUS checks every tool call as it leaves.',
+  x:'Egress: tool calls to platforms', c:'One handle per target; no raw credentials'},
+ {ph:'Gather', l:6, where:'The Stacks and TESSERA',
+  shortPlain:'Gather 46 cleared port reports',
+  auto:1,
+  analyst:'The assistant searches the intelligence libraries and pulls 46 recent reports on Port Halvard (including 12 in foreign languages)—showing only material the analyst is cleared to see.',
+  cluster:'Cluster 9 · Knowledge & Context',
+  what:'Retrieval returns 46 reports, 12 of them in a foreign language, and TESSERA’s entity records for the port.',
+  x:'Retrieved chunks, from enterprise Elastic', c:'Access inherited from each source'},
+ {ph:'Gather', l:3, where:'Inference Integrity · HERMES, SCUDO',
+  shortPlain:'Filter outdated & suspicious text',
+  auto:1,
+  analyst:'Outdated reports are automatically down-weighted, and a suspicious document containing hidden manipulation text is silently blocked before the AI ever reads it.',
+  cluster:'Cluster 2 · AI Runtime & THEMIS (CPU SCUDO + Guardrails)',
+  what:'KAIROS in Operational Research down-weights two superseded reports, and HERMES scores the results. SCUDO drops one chunk carrying an embedded instruction, and HADES logs the attempt.',
+  x:'Cleared context to the model', c:'Blocked chunks never reach the model'},
+ {ph:'Gather', l:5, where:'Content Processing · translation',
+  shortPlain:'Translate 12 foreign reports',
+  screen:'Translation status indicator',
+  analyst:'The 12 foreign-language reports are translated automatically. Nine are high-confidence and ready immediately; three uncertain ones are routed to a human linguist and clearly marked "pending" in the draft.',
+  cluster:'Cluster 5 · Content Processing (Worklist + Batch Workers)',
+  what:'Content Processing translates the 12 reports. Nine return at assert tier; three go to a linguist’s review worklist, and the draft marks them as pending.',
+  x:'Rendered text with confidence per segment', c:'Confidence compounds downward'},
+ {ph:'Gather', l:5, where:'Geospatial · projections and tiles',
+  shortPlain:'Load map & north pier change',
+  screen:'Interactive Port Halvard map',
+  analyst:'The Port Halvard map loads with the past 30 days of verified geographic changes highlighted—including a newly constructed structure on the north pier.',
+  cluster:'Cluster 6 · Geospatial (Martin Tiles + PostGIS)',
+  what:'Geospatial returns the port’s canonical features and the changes logged in 30 days, including a new structure on the north pier.',
+  x:'Features and map tiles', c:'Tiles keyed by data version'},
+ {ph:'Gather', l:4, where:'Indications and Warning · CASSANDRA',
+  shortPlain:'Note unusual vessel pattern',
+  screen:'Early signal notice',
+  analyst:'An early-warning monitor notes unusual ship traffic at the port and displays it as an informational signal rather than a formal alert while the detector is still being validated.',
+  cluster:'Cluster 3 · Mission Intelligence (GPU ML)',
+  what:'CASSANDRA flags vessel activity outside the port’s usual pattern. It is still in shadow mode, so it appears as a signal, not a warning.',
+  x:'Signal to the session', c:'Shadow mode until its evidence gate'},
+ {ph:'Analyze', l:2, where:'Agent Substrate · gVisor',
+  shortPlain:'Count vessels & draft brief',
+  auto:1,
+  analyst:'The assistant safely tallies vessel visits in an isolated scratchpad and writes a two-paragraph draft for tomorrow’s morning brief.',
+  cluster:'Cluster 2 · AI Runtime & THEMIS (gVisor Sandbox)',
+  what:'The agent counts vessel visits with code it writes, run in a gVisor sandbox, and the model drafts the assessment.',
+  x:'Draft response', c:'Agent code isolated from the host'},
+ {ph:'Analyze', l:3, where:'Inference Integrity · VERITAS',
+  shortPlain:'Fact-check & badge every claim',
+  screen:'Draft brief with inline badges',
+  analyst:'Before the draft is shown, every factual statement is checked against its source: 11 are verified directly from reports, 2 are general background, and 1 unsupported claim is flagged for the analyst to review.',
+  cluster:'Cluster 2 · AI Runtime & THEMIS (Inference Guardrails)',
+  what:'VERITAS checks 14 claims against their sources: 11 grounded, 2 from the model’s own knowledge, and 1 unsupported, which goes to the verification queue.',
+  x:'Claim badges to the analyst', c:'Every claim badged before display'},
+ {ph:'Analyze', l:3, where:'Trust Calibration · TYCHE, MIMIR · LOGOS',
+  shortPlain:'Show confidence & imagery gap',
+  screen:'Confidence & uncertainty panel',
+  analyst:'Beside the draft, the analyst sees a clear reliability meter and the biggest blind spot: no new satellite imagery of Port Halvard has arrived in the last 10 days.',
+  cluster:'Cluster 2 · AI Runtime & THEMIS (Calibration + Provenance)',
+  what:'TYCHE names the main uncertainty: no imagery in the last 10 days. MIMIR shows a confidence signal calibrated to this analyst and domain, and LOGOS records what the SI did and cited.',
+  x:'Uncertainty profile and confidence signal', c:'Self-report kept apart from the record'},
+ {ph:'Verify', l:0, where:'SuperApp · verification queue',
+  shortPlain:'Analyst removes unconfirmed claim',
+  screen:'Verification queue drawer',
+  analyst:'The analyst inspects the one flagged claim, cannot confirm it from the underlying reports, and deletes it from the brief—making sure unverified statements never reach leadership.',
+  cluster:'Experience · Donovan + Cluster 2 · Calibration',
+  what:'The analyst checks the unsupported claim, cannot confirm it, and removes it. ALETHEIA records the verification.',
+  x:'Verification to ground truth', c:'Weighted against click-through', human:1},
+ {ph:'Verify', l:5, where:'Collaboration · <tc-annotator> + Hypothesis (h)',
+  shortPlain:'Analyst annotates north pier',
+  screen:'Map sidebar annotation',
+  analyst:'In the browser sidebar, the analyst highlights the new north-pier structure on the map, leaves a note, and shares it privately with the maritime team—no separate login or copy-pasting required.',
+  cluster:'Cluster 8 · Collaboration (Facade + Hypothesis h)',
+  what:'Trenchcoat’s <tc-annotator> sends the annotation through Tyk to Collaboration Facade, which checks target access ∩ share via OpenFGA, mints a ≤10m grantToken, and proxies over Istio mTLS to locked-down Self-Hosted Hypothesis (h) (no public groups; signed event emitted to MOIRAI/Atheneum).',
+  x:'Annotation & ≤10m grantToken', c:'Target access ∩ share · Istio-locked h', human:1},
+ {ph:'Deliver', l:4, where:'ARGUS-LACUNA · DIKE',
+  shortPlain:'Request new satellite imagery',
+  auto:1,
+  analyst:'The 10-day satellite imagery gap is automatically turned into a formal follow-up collection request so the port gets fresh coverage.',
+  cluster:'Cluster 4 · Tasking & Dissemination',
+  what:'The imagery gap becomes a collection requirement in the existing requirements system.',
+  x:'Egress: collection requirement', c:'Gap stated, content not revealed'},
+ {ph:'Deliver', l:4, where:'Tasking and Dissemination · IRIS, with PROTEUS',
+  shortPlain:'Clear partner rules & package brief',
+  auto:1,
+  analyst:'Two partner-supplied reports are cleared against sharing rules, and the final two-paragraph brief is packaged with its sources, confidence score, and key unknowns intact.',
+  cluster:'Cluster 4 · Tasking & Dissemination',
+  what:'IRIS packages the assessment with its provenance, confidence and uncertainty. PROTEUS clears two partner-sourced reports for release.',
+  x:'Egress: consumer package to the brief', c:'Release blocked until caveats are met'},
+ {ph:'Deliver', l:5, where:'Records',
+  shortPlain:'File brief as official record',
+  screen:'Record declaration & supervisor approval',
+  analyst:'The analyst submits the finished brief as an official record. Because formal assessments require a second pair of eyes, a supervisor reviews and approves it.',
+  cluster:'Cluster 7 · Records',
+  what:'The analyst declares the final assessment as a record. Policy sends it to review, and a supervisor, never the requester, approves.',
+  x:'Egress: declared record', c:'Policy picks the tier, not the caller', human:1},
+ {ph:'Record', l:3, where:'Provenance and Custody · MOIRAI, CODEX',
+  shortPlain:'Seal tamper-evident audit trail',
+  auto:1,
+  analyst:'Every source, check, and human edit behind the brief is permanently sealed with a trusted timestamp so auditors can trace how the judgment was reached.',
+  cluster:'Cluster 2 · AI Runtime & THEMIS (Provenance & Memory)',
+  what:'Every step above was signed to the chain. CODEX links the product to its sessions, claims and sources, and the batch is anchored with an external timestamp.',
+  x:'Signed events; timestamp anchor', c:'Tamper-evident, append-only'},
+ {ph:'Record', l:3, where:'Policy and Oversight · PLUTUS, Agent Conduct Monitoring',
+  shortPlain:'Log team cost & assistant behavior',
+  auto:1,
+  analyst:'The session’s computing cost is tallied against the team budget, and the assistant’s actions are logged for ongoing quality and safety review.',
+  cluster:'Cluster 2 · AI Runtime & THEMIS (Calibration & Oversight)',
+  what:'PLUTUS reconciles spend against the team budget. The agent’s actions join its cross-session history for conduct review.',
+  x:'Spend and conduct records', c:'Reviewed across sessions'},
+ {ph:'Record', l:3, where:'Agent Controls · ROLLBACK, SAGA, Memory Custody',
+  shortPlain:'Close session & queue lesson',
+  auto:1,
+  analyst:'The session closes cleanly with nothing to undo. A suggested takeaway—that Port Halvard ship counts ran high—waits in quarantine until a human reviewer approves sharing it broadly.',
+  cluster:'Cluster 2 · AI Runtime & THEMIS (Provenance & Custody)',
+  what:'The session closes with nothing to reverse. SAGA proposes a lesson, that vessel counts at this port ran high, which stays in scope until Memory Custody approves it.',
+  x:'Promotion request', c:'Learned memory stays where it was learned'}
+];
+
+function drawScenario(a){
+  const W=1320, LBL=214, TOPH=34, LH=46, n=SC.length;
+  const cw=(W-LBL-24)/n, X=i=>LBL+12+cw*(i+.5), Y=l=>TOPH+l*LH+LH/2, H=TOPH+LANES.length*LH+8;
+  let s=`<svg xmlns="${NS}" viewBox="0 0 ${W} ${H}" role="img" aria-label="The scenario's path across the layers, step by step">`;
+  LANES.forEach((t,l)=>{s+=`<rect class="sc-lane${l%2?' alt':''}" x="0" y="${TOPH+l*LH}" width="${W}" height="${LH}"/><text class="sc-lanet" x="14" y="${TOPH+l*LH+LH/2+4}">${esc(t)}</text>`});
+  const phs=[]; SC.forEach((d,i)=>{if(!phs.length||phs[phs.length-1].ph!==d.ph)phs.push({ph:d.ph,a:i,b:i});else phs[phs.length-1].b=i});
+  phs.forEach((p,k)=>{const x0=X(p.a)-cw/2+2, x1=X(p.b)+cw/2-2; s+=`<rect class="sc-ph" x="${x0}" y="4" width="${x1-x0}" height="22" rx="5"/><text class="sc-pht" x="${(x0+x1)/2}" y="19" text-anchor="middle">${esc(p.ph)}</text>`; if(k) s+=`<line class="sc-sep" x1="${X(p.a)-cw/2}" x2="${X(p.a)-cw/2}" y1="${TOPH}" y2="${H-8}"/>`});
+  let d=`M${X(0)} ${Y(SC[0].l)}`, done=d;
+  for(let i=1;i<n;i++){const seg=` H${(X(i-1)+X(i))/2} V${Y(SC[i].l)} H${X(i)}`; d+=seg; if(i<=a) done+=seg}
+  s+=`<path class="sc-path" d="${d}"/>`; if(a>0) s+=`<path class="sc-done" d="${done}"/>`;
+  SC.forEach((st,i)=>{const cls=i===a?' on':(i<a?' seen':''); s+=`<g class="sc-dot${cls}" data-step="${i}" tabindex="0" role="button" aria-label="Step ${i+1}: ${esc(st.where)}">${st.human?`<circle class="h" cx="${X(i)}" cy="${Y(st.l)}" r="16"/>`:''}<circle class="u" cx="${X(i)}" cy="${Y(st.l)}" r="12"/><circle class="c" cx="${X(i)}" cy="${Y(st.l)}" r="12"/><text x="${X(i)}" y="${Y(st.l)+3.8}" text-anchor="middle">${i+1}</text></g>`});
+  return s+'</svg>';
+}
+
+/* ---------------- page wiring & state ---------------- */
+const groupsEl=document.getElementById('groups'), panel=document.getElementById('panel'), viewsEl=document.getElementById('views');
+const groupNames=[...new Set(P.map(p=>p.group))];
+groupsEl.innerHTML=`<label class="picksel" for="psel">Platform flow<select id="psel">${groupNames.map(g=>`<optgroup label="${esc(g)}">${P.filter(p=>p.group===g).map(p=>`<option value="${p.id}">${esc(p.tab)}</option>`).join('')}</optgroup>`).join('')}</select></label><div class="groupsrow">`+groupNames.map(g=>{const ps=P.filter(p=>p.group===g); return `<div class="group${ps.length>4?' wide':''}"><span class="gl">${esc(g)}</span><div class="tabs">${ps.map(p=>`<button type="button" class="tab" role="tab" id="tab-${p.id}" data-id="${p.id}" aria-selected="false">${esc(p.tab)}</button>`).join('')}</div></div>`}).join('')+`</div>`;
+
+function table(list,kind){return `<div class="tbl"><table><thead><tr><th>Point</th><th>What crosses</th><th>Checked by</th></tr></thead><tbody>${list.map(d=>`<tr><td>${esc(d.name)}${d.key?`<span class="key ${kind}">key</span>`:''}</td><td>${esc(d.sub)}</td><td>${esc(d.chk)}</td></tr>`).join('')}</tbody></table></div>`}
+
+let scA=0, scMode='side-by-side', scTechOpen=false, scTimer=null;
+function stopPlay(){if(scTimer){clearInterval(scTimer); scTimer=null;}}
+
+function setView(v){
+  if(v!=='scenario') stopPlay();
+  viewsEl.querySelectorAll('.view').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v?'true':'false'));
+  groupsEl.hidden=v!=='flows';
+}
+
+function showLayers(){
+  setView('layers');
+  panel.innerHTML=`<section class="panel">
+    <div class="phead"><div><p class="eyebrow">Level 0</p><h2>MACH1 at a glance</h2>
+    <p class="sum">Five layers, top to bottom, and the platforms in each. Requests enter at the experience layer and move down; the enterprise services on the right are ones we connect to rather than own.</p></div>
+    <div class="counts"><div class="count"><b>${LAYERS.length}</b><span>Layers</span></div><div class="count"><b>${Object.keys(IT).length}</b><span>Platforms</span></div><div class="count"><b>${ENT.length}</b><span>Enterprise</span></div></div></div>
+    <div class="diagram">${drawLayers()}</div>
+    <p class="scrollhint">Scroll the diagram sideways to see the enterprise column.</p>
+    <div class="rule"><span class="k">Next level</span><p>Level 1 adds each platform’s role and status, level 2 opens every platform to its services, Topology maps the 9 AWS/K8s clusters and 22 workloads, and level 3 shows how data moves through one platform. Select a platform to jump to its flow.</p></div>
+  </section>`;
+}
+
+function showFlow(id){
+  const p=P.find(x=>x.id===id)||P[0]; setView('flows');
+  document.querySelectorAll('#groups .tab').forEach(t=>t.setAttribute('aria-selected',t.dataset.id===p.id?'true':'false'));
+  const psel=document.getElementById('psel'); if(psel) psel.value=p.id;
+  const fp=FOOTPRINT[p.id];
+  const fpHtml = fp ? `<div class="footprint" aria-label="Deployment footprint">
+      <span class="fp-label">Deployment footprint</span>
+      <span class="fp-pill">${esc(fp.cluster)}</span>
+      <span class="fp-pill ${fp.isSplit?'split':'deep'}">${esc(fp.mode)}</span>
+      <span>${esc(fp.note)}</span>
+      <a class="fp-link" href="#topology">View Cluster Topology →</a>
+    </div>` : '';
+  panel.innerHTML=`<section class="panel" aria-labelledby="h-${p.id}">
+    <div class="phead"><div><p class="eyebrow">Level 3 · ${esc(p.group)}</p><h2 id="h-${p.id}">${esc(p.name)}</h2><p class="sum">${esc(p.sum)}</p></div>
+    <div class="counts"><div class="count"><b>${p.nodes.length}</b><span>Services</span></div><div class="count in"><b>${p.ins.length}</b><span>Ingress</span></div><div class="count out"><b>${p.outs.length}</b><span>Egress</span></div></div></div>
+    ${fpHtml}
+    <div class="diagram">${draw(p)}</div>
+    <p class="scrollhint">Scroll the diagram sideways to see the egress lane.</p>
+    <div class="rule"><span class="k">Boundary rule</span><p>${esc(p.rule)}</p></div>
+    <div class="cols">
+      <div><h3 class="sh"><i style="background:var(--in)"></i>Ingress points</h3>${table(p.ins,'in')}</div>
+      <div><h3 class="sh"><i style="background:var(--out)"></i>Egress points</h3>${table(p.outs,'out')}</div>
+    </div>
+    <div class="steps"><h3 class="sh">How data moves</h3><ol>${p.steps.map((t,i)=>`<li><b>${i+1}</b><span>${esc(t)}</span></li>`).join('')}</ol></div>
+  </section>`;
+}
+
+function countSvc(){return Object.values(IT).reduce((a,d)=>a+d.svc.length,0)}
+function showArch(mode){
+  setView(mode);
+  const svc=mode==='services';
+  const nPlat=Object.keys(IT).length;
+  panel.innerHTML=`<section class="panel">
+    <div class="phead"><div><p class="eyebrow">${svc?'Level 2':'Level 1'}</p><h2>${svc?'Every service, by platform and layer':'Five layers, with the enterprise alongside'}</h2>
+    <p class="sum">${svc?'The same picture one level down: each platform opened to the services that make it up. Platforms without defined services show their role.':'Requests enter at the top, pass one gateway and identity layer, are orchestrated by Agent Orchestration under the assurance platforms, call capability platforms, and read and write the knowledge layer. The enterprise column is what we connect to rather than own.'}</p></div>
+    <div class="counts"><div class="count"><b>${LAYERS.length}</b><span>Layers</span></div><div class="count"><b>${nPlat}</b><span>Platforms</span></div>${svc?`<div class="count"><b>${countSvc()}</b><span>Services</span></div>`:''}</div></div>
+    <div class="diagram">${drawArch(mode)}</div>
+    <p class="scrollhint">Scroll the diagram sideways to see the enterprise column.</p>
+    <div class="rule"><span class="k">How to read it</span><p>${svc?'Each chip is one service; its dot shows status. Dashed outlines are not yet running. Select a platform to open its data flow.':'Arrows on the left show how a request moves down the layers. Dashed connectors on the right link our platforms to the enterprise services they depend on. Select a platform to open its data flow.'}</p></div>
+  </section>`;
+}
+
+function showScenario(){
+  setView('scenario');
+  const human=SC.filter(s=>s.human).length, layers=new Set(SC.map(s=>s.l)).size;
+  panel.innerHTML=`<section class="panel">
+    <div class="phead"><div><p class="eyebrow">End to end</p><h2>A change assessment for the morning brief</h2><p class="sum">One analyst request, traced through every layer it touches. Port Halvard is fictional and the figures are illustrative.</p></div></div>
+    <div class="sc-intro">
+      <div class="sc-ask"><span class="who">All-source analyst, maritime team · asking Donovan</span><blockquote>“What changed at Port Halvard in the last 30 days? Include the foreign-language reporting, map it, and draft two paragraphs for tomorrow’s brief.”</blockquote></div>
+      <div class="sc-facts"><div class="count"><b>${SC.length}</b><span>Steps</span></div><div class="count"><b>${layers}</b><span>Layers crossed</span></div><div class="count out"><b>3</b><span>Products out</span></div><div class="count"><b>${human}</b><span>Human decisions</span></div></div>
+    </div>
+    <div class="diagram" id="scd" style="margin-top:20px"></div>
+    <p class="scrollhint">Scroll the diagram sideways to follow the path.</p>
+    <p class="vnote">Select a step, use Previous / Next (or Left / Right arrow keys), or press Play. An orange ring marks a human decision.</p>
+    <div class="sc-toolbar" id="sctoolbar"></div>
+    <div class="sc-detail" id="scdet" aria-live="polite"></div>
+    <div class="sc-all" id="scall"></div>
+  </section>`;
+  renderStep();
+}
+
+function renderStep(){
+  const st=SC[scA];
+  const isStake = scMode==='stakeholder';
+  const phases=[...new Set(SC.map(s=>s.ph))];
+  const scd=document.getElementById('scd');
+  const sct=document.getElementById('sctoolbar');
+  const det=document.getElementById('scdet');
+  const allEl=document.getElementById('scall');
+  if(!scd||!sct||!det||!allEl) return;
+
+  scd.innerHTML=drawScenario(scA);
+
+  sct.innerHTML=`
+    <div class="sc-mode-grp" role="group" aria-label="Scenario presentation mode">
+      <button type="button" class="sc-mode-btn" data-scmode="side-by-side" aria-pressed="${!isStake?'true':'false'}">Side-by-Side</button>
+      <button type="button" class="sc-mode-btn" data-scmode="stakeholder" aria-pressed="${isStake?'true':'false'}">Stakeholder Mode</button>
+    </div>
+    <div class="sc-ctl">
+      <button type="button" class="btn${scTimer?' playing':''}" id="scplay">${scTimer?'Pause':'Play'}</button>
+      <button type="button" class="btn" id="scprev" ${scA===0?'disabled':''}>Previous</button>
+      <button type="button" class="btn" id="scnext" ${scA===SC.length-1?'disabled':''}>Next</button>
+    </div>`;
+
+  const statusPill = st.auto
+    ? `<span class="sc-pill auto">Automatic — no analyst action</span>`
+    : `<span class="sc-pill screen">On screen: ${esc(st.screen||'Workspace')}</span>`;
+  const humanPill = st.human ? `<span class="sc-pill human">Human decision</span>` : '';
+
+  const platformBlock = `
+    <div class="sc-track platform">
+      <div class="sc-track-head">
+        <span class="sc-track-k">What the platform does</span>
+        <span class="sc-pill">${esc(st.cluster)}</span>
+      </div>
+      <h3>${esc(st.where)}</h3>
+      <p>${esc(st.what)}</p>
+      <dl>
+        <dt>Layer</dt><dd>${esc(LANES[st.l])}</dd>
+        <dt>Crosses</dt><dd>${esc(st.x)}</dd>
+        <dt>Control</dt><dd>${esc(st.c)}</dd>
+      </dl>
+    </div>`;
+
+  det.innerHTML=`
+    <div class="sc-head-row">
+      <div class="sc-num-wrap">
+        <div class="sc-num">${String(scA+1).padStart(2,'0')}<small>of ${SC.length} · ${esc(st.ph)}</small></div>
+        ${humanPill}
+      </div>
+      ${statusPill}
+    </div>
+    <div class="sc-tracks${isStake?' stakeholder':''}">
+      <div class="sc-track analyst">
+        <div class="sc-track-head">
+          <span class="sc-track-k">What the analyst does</span>
+          <span class="sc-pill">${isStake?'Stakeholder view':'Plain-English mission view'}</span>
+        </div>
+        <h3>${esc(st.shortPlain)}</h3>
+        <p>${esc(st.analyst)}</p>
+      </div>
+      ${!isStake ? platformBlock : `
+        <button type="button" class="sc-drawer-btn" id="sctechtoggle" aria-expanded="${scTechOpen?'true':'false'}">${scTechOpen?'Hide technical details ▲':'Show technical details ▼'}</button>
+        ${scTechOpen ? platformBlock : ''}
+      `}
+    </div>`;
+
+  allEl.innerHTML = phases.map(ph=>`<section><h4>${esc(ph)}</h4><ol>${SC.map((item,i)=>item.ph===ph?`<li><button type="button" data-step="${i}" aria-current="${i===scA?'true':'false'}"><b>${i+1}</b><span>${esc(isStake?item.shortPlain:item.where)}</span></button></li>`:'').join('')}</ol></section>`).join('');
+}
+
+function goStep(i){scA=Math.max(0,Math.min(SC.length-1,i)); renderStep();}
+
+function togglePlay(){
+  if(scTimer){stopPlay(); renderStep(); return;}
+  if(scA>=SC.length-1) scA=0;
+  scTimer=setInterval(()=>{
+    if(scA<SC.length-1){scA++; renderStep();}
+    else {stopPlay(); renderStep();}
+  }, 3000);
+  renderStep();
+}
+
+/* ---------------- event listeners ---------------- */
+panel.addEventListener('click',e=>{
+  const it=e.target.closest('.a-item.link,.z-pill.link');
+  if(it){location.hash=it.dataset.flow; window.scrollTo({top:0}); return;}
+
+  const openF=e.target.closest('[data-open-flow]');
+  if(openF){location.hash=openF.dataset.openFlow; window.scrollTo({top:0}); return;}
+
+  const tf=e.target.closest('[data-tfilter]');
+  if(tf){topoFilter=tf.dataset.tfilter; showTopology(); return;}
+
+  const sm=e.target.closest('[data-scmode]');
+  if(sm){scMode=sm.dataset.scmode; renderStep(); return;}
+
+  if(e.target.closest('#sctechtoggle')){scTechOpen=!scTechOpen; renderStep(); return;}
+  if(e.target.id==='scplay'){togglePlay(); return;}
+  if(e.target.id==='scprev'){stopPlay(); goStep(scA-1); return;}
+  if(e.target.id==='scnext'){stopPlay(); goStep(scA+1); return;}
+
+  const dot=e.target.closest('[data-step]');
+  if(dot){
+    stopPlay();
+    goStep(+dot.dataset.step);
+    if(dot.tagName==='BUTTON'){const d=document.getElementById('scd'); if(d)d.scrollIntoView({behavior:'smooth',block:'start'});}
+    return;
+  }
+});
+
+panel.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'&&e.key!==' ')return;
+  const it=e.target.closest('.a-item.link,.z-pill.link'); if(it){e.preventDefault(); location.hash=it.dataset.flow; return;}
+  const dot=e.target.closest('g[data-step]'); if(dot){e.preventDefault(); stopPlay(); goStep(+dot.dataset.step);}
+});
+
+document.addEventListener('keydown',e=>{
+  if(location.hash!=='#scenario'||e.target.closest('input,textarea,select'))return;
+  if(e.key==='ArrowRight'){stopPlay(); goStep(scA+1);}
+  else if(e.key==='ArrowLeft'){stopPlay(); goStep(scA-1);}
+});
+
+groupsEl.addEventListener('click',e=>{const b=e.target.closest('.tab'); if(!b)return; location.hash=b.dataset.id;});
+groupsEl.addEventListener('change',e=>{if(e.target.id==='psel') location.hash=e.target.value;});
+viewsEl.addEventListener('click',e=>{
+  const b=e.target.closest('.view'); if(!b)return;
+  const v=b.dataset.v;
+  location.hash=v==='flows'?(P.some(p=>'#'+p.id===location.hash)?location.hash.slice(1):P[0].id):v;
+});
+
+/* Theme Toggle */
+const themeBtn=document.getElementById('themeToggle');
+function currentTheme(){
+  const explicit=document.documentElement.getAttribute('data-theme');
+  if(explicit) return explicit;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+function syncThemeLabel(){
+  if(!themeBtn) return;
+  themeBtn.textContent = currentTheme()==='light' ? 'Dark mode' : 'Light mode';
+}
+if(themeBtn){
+  themeBtn.addEventListener('click',()=>{
+    const next = currentTheme()==='light' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    syncThemeLabel();
+  });
+  syncThemeLabel();
+}
+
+function route(){
+  try {
+    const h=location.hash.slice(1);
+    if(h==='services') showArch('services');
+    else if(h==='topology') showTopology();
+    else if(h==='scenario') showScenario();
+    else if(h==='overview') showArch('overview');
+    else if(P.some(p=>p.id===h)) showFlow(h);
+    else showLayers();
+  } catch(err) {
+    panel.innerHTML=`<div class="rule"><span class="k">Error</span><p>${esc(err && err.message ? err.message : String(err))}</p></div>`;
+  }
+}
+window.addEventListener('hashchange',route);
+route();
+})();
+</script>
+
+<script>
+/* <tc-layer-stack>: a dependency-free port of Trenchcoat's Layer Stack (@adamstavely/trenchcoat/layer-stack).
+   Same tag, properties (items, index, interval, rounds), event (tc-index-change, cancelable) and geometry. */
+(()=>{
+if(customElements.get('tc-layer-stack'))return;
+const ICONS={bolt:'<path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z"/>',
+ database:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+ plug:'<path d="M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0V8ZM12 16.5V21"/>',
+ spark:'<path d="M12 3c.6 4.6 2.4 6.4 7 7-4.6.6-6.4 2.4-7 7-.6-4.6-2.4-6.4-7-7 4.6-.6 6.4-2.4 7-7ZM18.5 15.5c.2 1.5.8 2.1 2.3 2.3-1.5.2-2.1.8-2.3 2.3-.2-1.5-.8-2.1-2.3-2.3 1.5-.2 2.1-.8 2.3-2.3Z"/>',
+ pulse:'<path d="M3 12h4l2.5-6 5 12 2.5-6h4"/>'};
+const W=104, SIDE=9, X0=168, Y0=109, STEP=26, LIFT=34, GAP=24;
+const DEFAULT=[{title:'Triggered by events',hint:'Webhooks',icon:'bolt'},{title:'Grounded in your data',hint:'Context',icon:'database'},{title:'Connected to your apps',hint:'APIs',icon:'plug'},{title:'Works with any model',hint:'Routing',icon:'spark'},{title:'Traced at every step',hint:'Logs',icon:'pulse'}];
+const reduced=()=>{try{return matchMedia('(prefers-reduced-motion: reduce)').matches}catch(e){return false}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let uid=0;
+class LayerStack extends HTMLElement{
+  static get observedAttributes(){return ['index','interval','rounds']}
+  constructor(){super();this._items=DEFAULT;this._index=0;this._interval=2600;this._rounds=2;this.svgId='ui-lyr'+(++uid);
+    this.paused=false;this.onScreen=true;this.touched=false;this.steps=0;this.timer=0;this.timerKey='';
+    this.pause=()=>{this.paused=true;this.sched()};this.resume=()=>{this.paused=false;this.sched()};}
+  get items(){return this._items} set items(v){this._items=Array.isArray(v)?v:[];this.render()}
+  get index(){return this._index} set index(v){this._index=Number(v)||0;this.update()}
+  get interval(){return this._interval} set interval(v){this._interval=Number(v)||2600;this.sched()}
+  get rounds(){return this._rounds} set rounds(v){this._rounds=v==='Infinity'?Infinity:Number(v);this.sched()}
+  attributeChangedCallback(n,o,v){if(v!=null)this[n]=v}
+  get list(){return this._items.slice(0,5)}
+  connectedCallback(){this.setAttribute('data-ui','lyr');
+    ['mouseenter','focusin'].forEach(e=>this.addEventListener(e,this.pause));['mouseleave','focusout'].forEach(e=>this.addEventListener(e,this.resume));
+    if('IntersectionObserver' in window){this.io=new IntersectionObserver(es=>{this.onScreen=es[es.length-1].isIntersecting;this.sched()});this.io.observe(this)}
+    this.render()}
+  disconnectedCallback(){clearInterval(this.timer);this.timer=0;this.timerKey='';this.io&&this.io.disconnect()}
+  choose(i,user){if(Object.is(i,this._index))return;const ev=new CustomEvent('tc-index-change',{detail:{index:i,user},cancelable:true,bubbles:true,composed:true});if(this.dispatchEvent(ev))this.index=i}
+  pick(i){this.touched=true;this.choose(i,true);this.sched()}
+  sched(){const t=this.list.length,key=`${this.paused}|${this.onScreen}|${this._interval}|${this._rounds}|${t}|${this.touched}`;if(key===this.timerKey)return;this.timerKey=key;clearInterval(this.timer);this.timer=0;
+    const n=this._rounds*t;if(this.paused||!this.onScreen||this.touched||t<2||this.steps>=n||reduced())return;
+    const s=setInterval(()=>{if(this.steps>=n)return clearInterval(s);this.steps++;this.choose((Math.min(this._index,t-1)+1)%t,false)},this._interval);this.timer=s}
+  y(o,i,n){return Y0+o*STEP-(o<i?LIFT+GAP:o===i&&i<n?LIFT:0)}
+  render(){if(!this.isConnected)return;const t=this.list,id=this.svgId;
+    const layers=t.map((r,o)=>`<g class="ui-lyr-layer" data-o="${o}">
+      <ellipse class="ui-lyr-glow" cx="0" cy="${W/2+SIDE+18}" rx="70" ry="24" filter="url(#${id}-glow)"/>
+      <g transform="translate(0 ${SIDE}) matrix(1 0.5 -1 0.5 0 0)"><rect class="ui-lyr-side" width="${W}" height="${W}" rx="9"/><rect class="ui-lyr-side-on" width="${W}" height="${W}" rx="9"/></g>
+      <g transform="matrix(1 0.5 -1 0.5 0 0)"><rect class="ui-lyr-face" width="${W}" height="${W}" rx="9"/><rect class="ui-lyr-face-on" width="${W}" height="${W}" rx="9"/>
+      <g class="ui-lyr-icon" transform="translate(${W/2-18} ${W/2-18}) scale(1.5)">${ICONS[r.icon]||ICONS.bolt}</g></g></g>`).reverse().join('');
+    this.innerHTML=`<svg class="ui-lyr-stack" viewBox="0 0 600 400" aria-hidden="true"><defs><filter id="${id}-glow" x="-60%" y="-120%" width="220%" height="340%"><feGaussianBlur stdDeviation="14"/></filter></defs>${layers}</svg>
+      <div class="ui-lyr-menu" role="tablist" aria-label="Layers" aria-orientation="vertical"><span class="ui-lyr-pill" aria-hidden="true"></span>
+      ${t.map((r,o)=>`<button type="button" role="tab" class="ui-lyr-row" data-o="${o}"><span class="ui-lyr-title">${esc(r.title)}</span>${r.hint?`<span class="ui-lyr-hint">${esc(r.hint)}</span>`:''}</button>`).join('')}</div>`;
+    this.querySelectorAll('.ui-lyr-row').forEach(b=>{const o=+b.dataset.o;b.addEventListener('click',()=>this.pick(o));b.addEventListener('keydown',e=>this.onKey(e,o))});
+    this.update();this.sched()}
+  update(){const t=this.list,n=t.length-1,i=Math.max(0,Math.min(this._index,n));
+    this.querySelectorAll('.ui-lyr-layer').forEach(g=>{const o=+g.dataset.o;g.style.transform=`translate(${X0}px, ${this.y(o,i,n)}px)`;g.toggleAttribute('data-active',o===i);g.toggleAttribute('data-above',o<i)});
+    const pill=this.querySelector('.ui-lyr-pill');if(pill)pill.style.transform=`translateY(calc(${i} * var(--tc-layer-stack-row)))`;
+    this.querySelectorAll('.ui-lyr-row').forEach(b=>{const on=+b.dataset.o===i;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1})}
+  onKey(e,o){const len=this.list.length,m={ArrowDown:o+1,ArrowUp:o-1,Home:0,End:len-1};if(!(e.key in m))return;e.preventDefault();const s=(m[e.key]+len)%len;this.pick(s);const r=this.querySelectorAll('.ui-lyr-row')[s];r&&r.focus()}
+}
+customElements.define('tc-layer-stack',LayerStack);
+})();
+
+/* Hero wiring: MACH1 layers, top layer first */
+(()=>{
+const L=[
+ {title:'Experience',icon:'pulse',d:'IMAX for data, Endgame for people, Intellect for BI and metrics, Donovan for chat, the agent registry and one inbox, and the Trenchcoat design system (including the <tc-annotator> Web Component) under them all.'},
+ {title:'Gateway and Identity',icon:'plug',d:'One front door for people and agents: the Tyk gateway, MCP registry, TERMINUS, Credential Broker, OpenFGA and Cerbos.'},
+ {title:'SI orchestration',full:'SI orchestration and assurance',icon:'spark',d:'Agent Orchestration runs agents on Lumbra, and the five THEMIS assurance platforms govern every SI call—co-located in Cluster 2 for a zero-TGW-hop <100ms hot path.'},
+ {title:'Capability platforms',icon:'bolt',d:'Headless products in three tiers: mission, domain and shared, reached by agents only through the MCP gateway over Istio mTLS.'},
+ {title:'Knowledge and content',icon:'database',d:'TESSERA, the Stacks, the Atheneum and reference data: what every platform reads and writes.'}];
+const st=document.getElementById('heroStack');if(!st)return;
+const nm=document.getElementById('hpName'),ds=document.getElementById('hpDesc');
+const show=i=>{nm.textContent=L[i].full||L[i].title;ds.textContent=L[i].d};
+st.items=L.map(({title,icon})=>({title,icon}));show(0);
+st.addEventListener('tc-index-change',e=>show(e.detail.index));
+})();
+</script>
+</body>
+</html>
